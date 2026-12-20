@@ -7,6 +7,8 @@
 
 The tools run locally. They require no API key. Your assistant may still use its usual model credits and process the input or output you share with it.
 
+[Install in Codex](#install-in-codex) · [Install in Claude Code](#install-in-claude-code) · [Download the source ZIP](https://github.com/A2-OZOLL/tools/archive/refs/heads/main.zip)
+
 ## Try First Five with fictional players
 
 Download and open [first-five.html](codex/roblox-first-five/skills/roblox-first-five/assets/first-five.html) in your browser. Change the first playable moment from 165 seconds to 45. Or run this from the repository root.
@@ -19,10 +21,10 @@ At 150 seconds the sample has 69% still playing. At 180 seconds it has 50%. The 
 
 ## Install in Codex
 
-From the extracted repository root, add this folder as a local marketplace. Then install either or both plugins.
+Run the first command once. Then install whichever tools you want.
 
 ```sh
-codex plugin marketplace add .
+codex plugin marketplace add https://github.com/A2-OZOLL/tools.git
 codex plugin add roblox-first-five@a2-ozoll-tools
 codex plugin add find-my-edit@a2-ozoll-tools
 ```
@@ -35,10 +37,10 @@ Open a fresh session in your project. Give it a filename or tell it what the pla
 
 ## Install in Claude Code
 
-From the extracted repository root, point Claude Code at the same folder.
+In your terminal, add this repository as a marketplace, then choose either or both installs.
 
 ```sh
-claude plugin marketplace add .
+claude plugin marketplace add https://github.com/A2-OZOLL/tools.git
 claude plugin install find-my-edit@a2-ozoll-tools
 claude plugin install roblox-first-five@a2-ozoll-tools
 ```
@@ -56,6 +58,10 @@ Try [First Five in Claude Code](plugins/roblox-first-five/skills/compare/SKILL.m
 ```text
 /roblox-first-five:compare demo 165
 ```
+
+## Local installation
+
+If you downloaded the ZIP, extract it and open the folder containing this README. Replace the GitHub URL in the appropriate marketplace command with a single dot (`.`). Then run the same plugin install commands.
 
 ## Requirements and checks
 
