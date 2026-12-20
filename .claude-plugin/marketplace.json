@@ -8,12 +8,12 @@
     {
       "name": "find-my-edit",
       "source": "./plugins/find-my-edit",
-      "description": "Find a missing edit in linked Git worktrees. See which branch has it and check for conflicts with your staged and unstaged changes before you bring it back."
+      "description": "Find missing edits across worktrees without needing a filename."
     },
     {
       "name": "roblox-first-five",
       "source": "./plugins/roblox-first-five",
-      "description": "Compare seconds to the first playable moment with a Roblox first-session retention export. Includes an offline demo."
+      "description": "Trace the first playable action from Roblox source. No CSV required."
     }
   ]
 }

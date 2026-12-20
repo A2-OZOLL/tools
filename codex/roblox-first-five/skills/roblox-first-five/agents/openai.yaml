@@ -1,4 +1,4 @@
 interface:
   display_name: "First Five for Roblox"
-  short_description: "Time the first payoff against player drop-off"
-  default_prompt: "Use $roblox-first-five to trace when a new player can first do what our thumbnail promises and compare it to our retention curve."
+  short_description: "Trace a new player’s first action from source"
+  default_prompt: "Use $roblox-first-five to find the first thing a new player can do, trace the wait and give the strongest improvement."

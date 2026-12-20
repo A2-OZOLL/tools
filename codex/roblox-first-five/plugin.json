@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "roblox-first-five",
-  "version": "1.0.0",
-  "description": "Compare the first playable moment with Roblox player retention.",
+  "version": "1.1.0",
+  "description": "Trace the first playable action from Roblox source. No CSV required.",
   "author": {
     "name": "A2-OZOLL"
   },
@@ -10,7 +10,7 @@
     "com.openai": {
       "interface": {
         "displayName": "First Five for Roblox",
-        "shortDescription": "Compare the first playable moment with Roblox player retention.",
+        "shortDescription": "Trace the first playable action from Roblox source. No CSV required.",
         "logo": "./assets/icon.png",
         "composerIcon": "./assets/icon.png"
       }

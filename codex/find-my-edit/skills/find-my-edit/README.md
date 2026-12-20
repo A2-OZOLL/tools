@@ -1,5 +1,13 @@
 # Find My Edit
 
+## Start with a sentence
+
+> Find the missing change from my other chat. Keep my local work intact.
+
+The assistant can start from the current project, with no filename. Discovery reads the other linked checkouts. A request to recover one unambiguous edit can produce a private merged copy outside Git. The original code stays in place. Use the filename lookup below for a more detailed check.
+
+## Specific files
+
 An agent linked the clean copy. Where did the edit go?
 
 ## One paste for Codex or Claude Code
