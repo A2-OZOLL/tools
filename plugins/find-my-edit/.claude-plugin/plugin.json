@@ -1,0 +1,17 @@
+{
+  "name": "find-my-edit",
+  "version": "1.0.0",
+  "description": "Find a missing edit in linked Git worktrees. See which branch has it and check for conflicts with your staged and unstaged changes before you bring it back.",
+  "author": {
+    "name": "A2-OZOLL"
+  },
+  "license": "MIT",
+  "keywords": [
+    "git",
+    "worktree",
+    "missing-edits",
+    "branches",
+    "conflict-check",
+    "read-only"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "roblox-first-five",
+  "version": "1.0.0",
+  "description": "Compare the first playable moment with Roblox player retention.",
+  "author": {
+    "name": "A2-OZOLL"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "First Five for Roblox",
+        "shortDescription": "Compare the first playable moment with Roblox player retention.",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png"
+      }
+    }
+  }
+}

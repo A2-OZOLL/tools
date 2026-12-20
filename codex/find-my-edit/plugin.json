@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "find-my-edit",
+  "version": "1.0.0",
+  "description": "Find missing edits across Git worktrees and preview conflicts.",
+  "author": {
+    "name": "A2-OZOLL"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Find My Edit",
+        "shortDescription": "Find missing edits across Git worktrees and preview conflicts.",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png"
+      }
+    }
+  }
+}

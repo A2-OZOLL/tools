@@ -1,0 +1,32 @@
+{
+  "name": "a2-ozoll-tools",
+  "interface": {
+    "displayName": "A2-OZOLL"
+  },
+  "plugins": [
+    {
+      "name": "find-my-edit",
+      "source": {
+        "source": "local",
+        "path": "./codex/find-my-edit"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "roblox-first-five",
+      "source": {
+        "source": "local",
+        "path": "./codex/roblox-first-five"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
