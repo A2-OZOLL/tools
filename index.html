@@ -32,13 +32,46 @@
 @media(max-width:600px){main{padding:30px 19px 22px}header{margin-bottom:21px}.logo{width:40px;height:40px}.name{width:132px}header p{font-size:16px}header small{font-size:13px}section{grid-template-columns:34px 1fr 65px;align-items:center;gap:0 10px;padding:17px 0 10px}.task{display:contents}h2{font-size:17px;grid-area:1/2}section>img{width:34px;height:34px;grid-area:1/1;margin:0}button{grid-area:1/3;min-width:64px;font-size:14px}.task p,.links,p[role]{grid-column:1/-1}.task p{margin-top:6px;font-size:14px}.links{margin-top:2px;gap:0 18px}.links a{padding:11px 0}.links .demo{font-size:13px}footer{line-height:1.6}}
 .links .example{color:#fff;font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:4px}
 #rejoin-check .links{align-items:center}
+header{margin-bottom:24px}
+#start{max-width:550px;margin:0 auto 28px;text-align:center}
+#start .example-line{font-size:18px;font-weight:500;line-height:1.35;letter-spacing:-.02em;text-wrap:balance}
+#start .hint{margin:6px 0 13px;padding:0;font-size:15px;color:#c0c1c7;text-wrap:balance}
+#start .options{display:flex;align-items:center;justify-content:center;gap:18px}
+#copy-start:not([hidden]){display:inline-flex}
+#copy-start{align-items:center;justify-content:center;gap:8px;padding-inline:17px;min-width:183px}
+#start a,#start summary{display:inline-flex;align-items:center;min-height:44px;color:#d4d5db;font-size:14px}
+#start summary{cursor:pointer;text-decoration:underline;text-decoration-color:#666970;text-underline-offset:4px}
+#start summary:focus-visible,#start-prompt:focus-visible{outline:2px solid #e4ebff;outline-offset:3px}
+#start-prompt{text-align:left;overflow-wrap:anywhere;user-select:text;margin:10px auto 0;background:#ffffff06;border:1px solid #ffffff2b;border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.5}
+@media(max-width:600px){
+ header{margin-bottom:18px}
+ #start{margin-bottom:18px}
+ #start .example-line{font-size:16px}
+ #start .hint{font-size:14px;margin:7px 0 10px}
+ #start .options{gap:14px}
+ #copy-start{min-width:166px;padding-inline:12px}
+ #start-prompt{font-size:14px}
+}
 </style>
 </head>
 <body>
 <main>
 <header><h1><img class="logo" src="assets/monogram.webp" alt=""><img class="name" src="assets/name.svg" alt="A2-OZOLL"></h1>
 <p>Free tools for coding and Roblox</p>
-<small>Try an example or copy a prompt for Codex or Claude Code.</small></header>
+</header>
+<div id="start">
+<p class="example-line">“My other chat finished, but the button didn’t change.”</p>
+<p class="hint" id="start-status" role="status">Copy the prompt and paste it with your problem in Codex or Claude Code.</p>
+<div class="options">
+<button type="button" id="copy-start" aria-label="Let my AI choose — copy prompt" hidden>
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5v-7A1.5 1.5 0 0 1 2.5 1h7A1.5 1.5 0 0 1 11 2.5V3"/></svg>
+<span>Let my AI choose</span></button>
+<a href="start.txt" type="text/plain" id="start-guide">Read guide ↗</a>
+</div>
+<details id="start-preview" open><summary>View prompt</summary>
+<p id="start-prompt" tabindex="0">Read https://a2-ozoll.github.io/tools/start.txt and use only the tool that fits my current problem. If none fits, say so. Work locally without signups, installs or uploads.</p>
+</details>
+</div>
 <section id="hitstop-light" aria-labelledby="hitstop-light-title">
 <img width="56" height="56" src="assets/hitstop-mark.png" alt="">
 <div class="task"><h2 id="hitstop-light-title">Hitstop Light</h2><p>Hold the marker for 150 ms on a Roblox hit. Damage stays the same.</p>
@@ -122,6 +155,35 @@ In a private local view only, show affected paths, changes and first differing l
 <footer><span>Save comparisons run locally. Your assistant may use credits.</span><a href="https://github.com/A2-OZOLL/tools">GitHub ↗</a></footer>
 </main>
 <script>
+{
+  const button=document.getElementById('copy-start'), label=button.querySelector('span');
+  const preview=document.getElementById('start-preview'), prompt=document.getElementById('start-prompt');
+  const status=document.getElementById('start-status');
+  let attempt=0;
+  preview.open=false;
+  button.hidden=false;
+  button.addEventListener('click',async()=>{
+    const id=++attempt;
+    try{
+      await navigator.clipboard.writeText(prompt.textContent);
+      if(id!==attempt)return;
+      label.textContent='Prompt copied';
+      status.textContent='Copied. Paste it with your problem in Codex or Claude Code.';
+      setTimeout(()=>{if(id===attempt)label.textContent='Let my AI choose'},2200);
+    }catch{
+      if(id!==attempt)return;
+      label.textContent='Let my AI choose';
+      preview.open=true;
+      status.textContent='Use Copy on the selected prompt below.';
+      prompt.focus({preventScroll:true});
+      const range=document.createRange();
+      range.selectNodeContents(prompt);
+      const selection=window.getSelection();
+      selection.removeAllRanges();selection.addRange(range);
+      prompt.scrollIntoView({block:'nearest'});
+    }
+  });
+}
 if(location.protocol==='file:'){
   document.getElementById('try-retry').href='rejoin-check/index.html#demo';
   document.querySelector('#hitstop-light .example').href='hitstop-light/index.html#demo';
