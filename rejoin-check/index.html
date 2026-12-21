@@ -583,9 +583,14 @@ print("Controls passed. Disconnect save UNVERIFIED.")
   // replaceState does not retarget :target. Keep the active replay visible and
   // only move focus on navigation, never while changing a radio selection.
   function showReplay() {
+    const wasOpen = demo.classList.contains('replaying');
     const match = validCase.exec(location.hash === '#demo' ? defaultCase : location.hash);
     demo.hidden = !match;
     demo.classList.toggle('replaying', !!match);
+    // WebKit may already have scrolled while the replay still occupied space.
+    if (wasOpen && !match && ['#instruction', '#example'].includes(location.hash)) {
+      document.getElementById(location.hash.slice(1)).scrollIntoView({block:'start',behavior:'instant'});
+    }
     if (!match) {
       resetCopy();
       return;
@@ -603,6 +608,8 @@ print("Controls passed. Disconnect save UNVERIFIED.")
     });
   }
   window.addEventListener('pageshow', showReplay);
+  // Update before the first paint, then reconcile any browser-restored inputs.
+  window.addEventListener('popstate', showReplay);
   window.addEventListener('hashchange', showReplay);
   details.open = false;
   get('retry-default').hidden = true;
