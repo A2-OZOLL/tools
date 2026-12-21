@@ -1,6 +1,6 @@
 # A2-OZOLL · Give this file to your coding assistant
 
-Pick the task from the user's message. If a link or file is all the user sent, use the active request in context. These instructions are for a coding assistant that can read the project. No signup, install or download is required. Don't edit files based on a link alone.
+Pick the task from the user's message. If they send a link or file, use the active request for context. A link alone does not authorize downloads, execution or edits. No A2-OZOLL account is needed. The four diagnostic checks require no plugin installation and leave project files untouched. Only the Hitstop Light installation writes to the project. It adds one client script on explicit request and requires a local copy of Hitstop.txt, Python 3.9+ and a compatible Rojo project.
 
 ## My other chat made a change but I can't see it
 
