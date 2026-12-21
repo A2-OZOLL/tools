@@ -1,50 +1,43 @@
 # A2-OZOLL tools
 
-[Copy a free prompt](https://a2-ozoll.github.io/tools/) · [Try the 25-coin Roblox example](https://a2-ozoll.github.io/tools/rejoin-check/)
+[Try an example on your phone](https://a2-ozoll.github.io/tools/). No install or A2-OZOLL account needed.
 
-Give your coding assistant this repository and one sentence. No account with us, API key or form. The guides work locally in Codex and Claude Code. Your assistant must have access to your project and may use its usual credits.
+- **[Rejoin Check](https://a2-ozoll.github.io/tools/rejoin-check/#demo)** · Charged twice for one unlock? Set **Load key** to `progress` to keep 37 tokens.
+- **[Find My Edit](https://a2-ozoll.github.io/tools/find-my-edit/#demo)** · Find “Resume run” after the chat folder closes.
+- **[Hitstop Light](https://a2-ozoll.github.io/tools/hitstop-light/#demo)** · Tap **HIT**. The marker pauses. Damage stays the same.
+- **[First Five](https://a2-ozoll.github.io/tools/first-five/#demo-45)** · Switch a player’s wait from 45 to 165 seconds.
+- **[Compare Roblox saves](https://a2-ozoll.github.io/tools/compare-roblox-saves/#demo)** · See why an invisible gate still blocks players.
+
+**For your own project**, give Codex or Claude Code this link and say what went wrong.
+
+> <https://a2-ozoll.github.io/tools/start.txt><br>
+> My other chat added “Resume run”. Where did that edit go?
+
+Your assistant needs project access and may use credits. The browser examples use fictional data and don’t test live Roblox gameplay.
 
 ### “Add a tiny pause when my hit lands.”
 
-[Hitstop Light](hitstop-light/README.md) holds a diamond at the contact point for 150 ms at full strength. Movement and damage continue. A miss adds nothing. Reduced motion shows four short marks.
+[Hitstop Light](hitstop-light/README.md) holds the hit marker for 150 ms at full strength. Movement and damage continue. A miss adds nothing. Reduced motion shows four short marks.
 
-With your Rojo project open, paste this into your coding assistant.
-
-> Add Hitstop Light from https://github.com/A2-OZOLL/tools/blob/main/hitstop-light/Hitstop.txt to my Rojo project on confirmed hits only, verify the one new LocalScript and give me the undo command.
-
-Already have this repository locally? Use [Hitstop.txt](hitstop-light/Hitstop.txt) directly. If the assistant can't trace a confirmed hit to the hitter or find one safe client folder, it should leave the project alone.
+To install, give your assistant a reviewed local copy of [Hitstop.txt](hitstop-light/Hitstop.txt) and explicitly request the effect in your Rojo project. It needs Python 3.9+, a confirmed hit sent to the hitter and one unambiguous client folder. Ask it to verify the single new LocalScript and give you the undo command.
 
 ### “My other chat fixed something. Where did it go?”
 
-[Find My Edit](codex/find-my-edit/skills/find-my-edit/SKILL.md) checks linked Git worktrees. Remember a phrase or filename? It can also find a committed change after the temporary checkout closes, as long as the unmerged local branch survives.
-
-Give your assistant [START.md](START.md) or use the installed plugin. Replace the sample words with a short, non-sensitive phrase or filename.
-
-> Find “Resume upload” in this repo, including local branches without a checkout. Which commit changed that line? Leave everything untouched.
-
-A phrase can identify an earlier commit even when a newer edit touched the same file. A filename finds the latest outstanding file change and any pending versions in open checkouts. Review competing matches against your staged and unstaged work. A branch without a checkout is lookup only.
+[Find My Edit](codex/find-my-edit/skills/find-my-edit/SKILL.md) checks linked Git worktrees. If the checkout closed but an unmerged local branch survives, a phrase can identify the commit that changed a line. A filename finds the latest outstanding edit to that file. Closed checkouts support lookup only.
 
 ### “How long before someone can actually play my Roblox game?”
 
-[First Five](codex/roblox-first-five/skills/roblox-first-five/SKILL.md) traces the first meaningful action in Luau source. It separates time spent waiting for an opponent from timers that run together. You only need a retention export if you want to compare against a player curve.
+[First Five](codex/roblox-first-five/skills/roblox-first-five/SKILL.md) traces a player’s first choice and its visible result in Luau source. It accounts for overlapping timers and waits for opponents. A retention export is optional.
 
 ### “Can a player pay twice after rejoining?”
 
-Give Codex or Claude Code [START.md](START.md) as a link or local file and paste this in your open Roblox project.
+Ask your assistant to run Rejoin Check on one unlock. The [guide](START.md) separates save and reload behavior from evidence that a disconnect saved anything. Without a trusted local runner, the result is UNVERIFIED.
 
-> Run Rejoin Check on my unlock.
-
-This guide needs no plugin. It separates what survives a reload from whether disconnecting actually saves. Without a trusted local runner, the result is UNVERIFIED.
-
-To try the [fictional example](tests/rejoin.luau) with an existing Lune installation, review the local file and run `lune run tests/rejoin.luau` from this folder. Reload after paying 25 coins and again after the first retry. Starting with 50 coins, a lost pending record leaves 0 coins and no reward. Saving it leaves 25 coins and one reward.
+The [local test](tests/rejoin.luau) includes a 25-coin unlock with 50 starting coins. With Lune installed, review it and run `lune run tests/rejoin.luau`. Losing the pending record leaves 0 coins and no reward. Saving it leaves 25 coins and one reward.
 
 ### “What changed between these two Roblox saves?”
 
-[Try the invisible gate example](https://a2-ozoll.github.io/tools/compare-roblox-saves/#demo) or choose two XML saves in your browser. You can see which scripts changed without uploading your game.
-
-For a local coding assistant, open the folder with your saves and the [reviewed Python helper](compare-roblox-saves/README.md) available. Paste this.
-
-> Compare the two Roblox saves here. Show changed scripts, line ranges and settings. Keep the source private.
+[Compare Roblox saves](https://a2-ozoll.github.io/tools/compare-roblox-saves/#demo) shows changed scripts and settings in two XML files. Your files stay in the browser. For a local assistant, open the folder with both saves and provide the [reviewed Python helper](compare-roblox-saves/README.md).
 
 ## For an assistant reading this link
 
@@ -54,7 +47,7 @@ Use the task in the user's message to select the matching guide. Start from the 
 
 ## Try First Five with fictional players
 
-Download and open [first-five.html](codex/roblox-first-five/skills/roblox-first-five/assets/first-five.html) in your browser. Change the first playable moment from 165 seconds to 45. Or run this from the repository root.
+For an offline example, download and open [first-five.html](codex/roblox-first-five/skills/roblox-first-five/assets/first-five.html) in your browser. Change the first playable moment from 165 seconds to 45. Or run this from the repository root.
 
 ```sh
 python codex/roblox-first-five/skills/roblox-first-five/scripts/first_five.py --demo --at 165
@@ -108,7 +101,7 @@ If you downloaded the ZIP, extract it and open the folder containing this README
 
 ## Requirements and checks
 
-The scripts use Python 3.10+ and the standard library. Find My Edit also needs a recent Git and a trusted local repository. Its search stays within that repository. It skips remote refs, stashes, deleted branches and separate clones. It cannot retrieve uncommitted files from a removed checkout. Run these tests from a writable copy. They create temporary Git fixtures.
+The Python helpers use the standard library. Hitstop Light needs Python 3.9+ and the other Python tools need 3.10+. Find My Edit also needs a recent Git and a trusted local repository. Its search stays within that repository. It skips remote refs, stashes, deleted branches and separate clones. It cannot retrieve uncommitted files from a removed checkout. Run these tests from a writable copy. They create temporary Git fixtures.
 
 ```sh
 python -I -B codex/find-my-edit/skills/find-my-edit/test_find.py
