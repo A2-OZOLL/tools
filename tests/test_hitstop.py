@@ -75,6 +75,7 @@ class Hitstop(unittest.TestCase):
         original = snapshot(self.place)
         self.refuse("install", self.project)
         self.refuse("verify", self.project)
+        self.assertIn("Recipient player ", self.cli("plan", self.place))
         plan = self.plan()
         text = self.cli("install", self.project, plan)
         receipt = self.token(text, "undo")
@@ -93,6 +94,54 @@ class Hitstop(unittest.TestCase):
         self.assertEqual(snapshot(self.place), original)
         self.assertIn("Already absent", self.cli("undo", self.client, receipt))
         self.assertEqual(snapshot(self.place), original)
+
+    def test_click_recipient_on_damage_dedicated_and_tagged_hits(self):
+        project = self.project.read_bytes()
+        listener = self.listener.read_bytes()
+        for event, payload in (("DamageConfirmed", "point, actualDamage"),
+                               ("HitConfirmed", "point"), ("FeedbackEvent", '"Hit", point')):
+            with self.subTest(event=event):
+                self.project.write_bytes(project.replace(b"DamageDealt", event.encode()))
+                self.listener.write_bytes(listener.replace(b"DamageDealt", event.encode()))
+                source = f'''local storage = game:GetService("ReplicatedStorage")
+local channel = storage.Feedback.{event}
+local pad = workspace.Target
+local owner
+pad.Tap.MouseClick:Connect(function(attacker)
+    if not owner then owner = attacker return end
+    local victim = owner
+    if victim == attacker then return end
+    local point = pad.Position
+    local actualDamage = 5
+    channel:FireClient(attacker, {payload})
+end)
+'''
+                self.sender.write_bytes(source.encode())
+                plan = self.cli("plan", self.place)
+                self.assertIn("Recipient attacker ", plan)
+                self.assertIn("confirm in source", plan)
+                old = self.token(plan, "install")
+                self.sender.write_bytes(source.replace("FireClient(attacker,", "FireClient(victim,").encode())
+                before = snapshot(self.place)
+                for command in (("plan", self.place), ("install", self.project, old)):
+                    text = self.cli(*command, ok=False)
+                    self.assertIn("recipient victim", text)
+                    self.assertIn("MouseClick player attacker", text)
+                    self.assertNotIn("python -ISB", text)
+                    self.assertEqual(snapshot(self.place), before)
+
+    def test_previous_click_callback_does_not_choose_a_later_recipient(self):
+        self.sender.write_bytes(b'''local storage = game:GetService("ReplicatedStorage")
+local channel = storage.Feedback.DamageDealt
+workspace.Target.Tap.MouseClick:Connect(function(other)
+    print(")")
+end)
+-- workspace.Target.Tap.MouseClick:Connect(function(decoy)
+local function report(player, point, amount)
+    channel:FireClient(player, point, amount)
+end
+''')
+        self.assertIn("Recipient player ", self.cli("plan", self.place))
 
     def test_stale_plan_and_edited_client(self):
         plan = self.plan()

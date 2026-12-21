@@ -35,6 +35,8 @@ The server decides color timing. Check the HUD if you tap at a transition. Wait 
 
 The agent looks for a single JSON Rojo place, a declared RemoteEvent under ReplicatedStorage and a direct server confirmation to the hitter. It supports dedicated hit events, literal hit tags, and DamageDealt or DamageConfirmed with a point and actual damage. The point must be a world Vector3 or normalized Vector2. Multiple mapped StarterPlayerScripts folders require a unique matching client listener. Dynamic networking, custom sync rules and ambiguous bindings can stop installation. The agent must check the sender and recipient in source.
 
+The plan prints the first argument to `FireClient`. In a simple `MouseClick` callback it stops if that argument differs from the clicker parameter, even for an alias. A matching name cannot prove who dealt damage. Trace the recipient in source before installing.
+
 The installer needs only Python. Keep the reviewed file outside your project. A plan reads source without editing it. An explicit install adds one `A2HitstopLight.client.luau`. Keep the original entry file and the printed undo command private. Undo checks the file's path, identity, modification time and contents. If any changed, stop and review the file. Running verify again can issue a fresh command for an exact match. Rebuild or sync locally for source changes to take effect. Generated place files are separate from source.
 
 For tuning, set the local player's `HitstopPower` attribute from 0 to 1. Zero disables the effect. Set `HitstopReducedMotion` to true for four marks. The client samples these on each contact.
