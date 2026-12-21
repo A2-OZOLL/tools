@@ -1,7 +1,7 @@
 {
   "name": "find-my-edit",
-  "version": "1.3.0",
-  "description": "Find edits in Git worktrees or search surviving local branches by phrase or filename.",
+  "version": "1.4.0",
+  "description": "Find missing edits across Git worktrees and local branches, even without a filename or phrase.",
   "author": {
     "name": "A2-OZOLL"
   },

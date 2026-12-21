@@ -223,6 +223,11 @@ class ShallowLookup(Fixture):
             self.assertIsNone(hit["locations"][0]["tree"])
             self.assertNotIn(self.cut, json.dumps(result))
         self.assertFalse(self.lookup("Inherited label", "--phrase")["matches"])
+        auto = self.lookup("")
+        self.assertTrue(auto["shallow"])
+        self.assertIn("unverified shallow range", " ".join(auto["incomplete"]))
+        self.assertNotIn(self.cut, json.dumps(auto))
+        self.assertIn(self.feature_tip, [r.get("commit") for r in auto["candidates"]])
         self.git(self.home, "branch", "-D", "side")
         complete = self.lookup("README.md", "--file")
         self.assertEqual(complete["status"], "found")
@@ -304,9 +309,89 @@ class Lookup(Fixture):
                 self.assertEqual((row["layer"], row["path"], row["commit"]), ("committed", NAME, expected))
                 self.assertEqual((place["branch"], place["tree"], place["tip"]), ("chat/retry", None, tip))
                 self.assertEqual(row.get("line"), 1 if mode == "--phrase" else None)
-            self.assertEqual(self.lookup("", client=client)["candidates"], [])
+            discovery = self.lookup("", client=client)
+            self.assertFalse(discovery["incomplete"])
+            self.assertNotIn("competing_paths", discovery)
+            self.assertEqual({r["path"]:r["commit"] for r in discovery["candidates"]},
+                             {NAME:latest, "note.md":tip})
+            for row in discovery["candidates"]:
+                self.assertEqual((row["branch"], row["source"], row["layer"]), ("chat/retry", tip, "committed"))
+                self.assertEqual((row["status"], row["tree"], row["recoverable"]), ("review", None, False))
+                self.assertIn("No checkout", row["reason"])
+                self.assertNotIn("result_sha256", row)
+            exact = self.lookup("", "--branch", "chat/retry", "--path", NAME, client=client)
+            self.assertEqual([r["commit"] for r in exact["candidates"]], [latest])
+            self.assertFalse(self.lookup("", "--branch", "missing", client=client)["candidates"])
             self.lookup("", "--recover", "--branch", "chat/retry", client=client, reject=True)
             self.lookup("Retry button.py", "--file", "--recover", client=client, reject=True)
+
+    def test_automatic_competition_groups_aliases_and_keeps_active_edits(self):
+        original = self.commit(self.agent, NEW)
+        self.git(self.home, "branch", "alias", original)
+        self.git(self.home, "branch", "saved", original)
+        tip = self.commit(self.agent, b"mode\n", "note.md")
+        self.close(self.agent)
+        self.add_tree(self.agent, "second")
+        competing = self.commit(self.agent, NEW.replace(b"blue", b"yellow"))
+        (self.agent / "draft.py").write_bytes(b"untracked draft\n")
+        for client in (CODEX, CLAUDE):
+            result = self.lookup("", client=client)
+            self.assertEqual(result["competing_paths"], [NAME])
+            self.assertFalse(result["incomplete"])
+            self.assertEqual(len(result["candidates"]), 4)
+            by_commit = {r.get("commit"):r for r in result["candidates"]}
+            self.assertEqual(set(by_commit), {original, competing, tip, None})
+            self.assertEqual(by_commit[None]["layer"], "pending")
+            self.assertEqual(by_commit[None]["status"], "ready")
+            self.assertEqual(by_commit[competing]["branch"], "second")
+            self.assertEqual({(p["branch"],p["tip"]) for p in by_commit[original]["locations"]},
+                             {("alias",original), ("saved",original), ("chat/retry",tip)})
+            filtered = self.lookup("", "--branch", "saved", client=client)
+            one, = filtered["candidates"]
+            self.assertEqual(one["locations"], [{"branch":"saved", "tree":None, "tip":original}])
+            self.assertNotIn("competing_paths", filtered)
+        (self.agent / "draft.py").unlink()
+        self.close(self.agent)
+        result = self.lookup("")
+        self.assertEqual(result["competing_paths"], [NAME])
+        self.assertEqual(len(result["candidates"]), 3)
+        self.assertTrue(all(not r["recoverable"] for r in result["candidates"]))
+        self.lookup("", "--recover", reject=True)
+
+    def test_automatic_skips_reverts_and_versions_already_at_home(self):
+        self.commit(self.agent, NEW)
+        self.commit(self.agent, OLD)
+        self.close(self.agent)
+        self.assertEqual(self.lookup("")["candidates"], [])
+        self.add_tree(self.agent, "saved")
+        self.commit(self.agent, NEW)
+        self.close(self.agent)
+        (self.home / NAME).write_bytes(NEW)
+        self.assertEqual(self.lookup("")["candidates"], [])
+        self.git(self.home, "add", "--", NAME)
+        (self.home / NAME).write_bytes(OLD)
+        self.assertEqual(self.lookup("")["candidates"], [])
+        self.git(self.home, "commit", "-qm", "Independent local change")
+        self.assertEqual(self.lookup("")["candidates"], [])
+
+    def test_automatic_without_checkout_never_merges_or_opens_a_source(self):
+        self.commit(self.agent, NEW)
+        self.close(self.agent)
+        (self.home / NAME).write_bytes(OLD.replace(b"blue",b"gray"))
+        locator, auto = load(CODEX.with_name("locate.py")), load(CODEX)
+        original = auto.f.read_local
+        def only_home(root, path):
+            self.assertEqual(root, self.home)
+            return original(root, path)
+        before = snapshot(self.root)
+        with patch.object(auto, "preview", side_effect=AssertionError("preview")), \
+             patch.object(auto, "combine", side_effect=AssertionError("merge")), \
+             patch.object(auto.f, "read_local", side_effect=only_home):
+            result = locator.discover(auto, self.home)
+        self.assertEqual(snapshot(self.root), before)
+        row, = result["candidates"]
+        self.assertIsNone(row["tree"])
+        self.assertFalse(row["recoverable"])
 
     def test_missing_registered_checkout_commit_only_and_preserve_numbering(self):
         source = self.commit(self.agent, NEW)
@@ -334,6 +419,17 @@ class Lookup(Fixture):
                 self.assertEqual((place["tree"], place["branch"], place["tip"]), (None, "chat/retry", tip))
                 self.assertEqual(hit.get("line"), 1 if mode == "--phrase" else None)
         self.assertFalse(self.lookup("unique draft", "--phrase")["matches"])
+        for client in (CODEX, CLAUDE):
+            auto = self.lookup("", client=client)
+            self.assertIn("missing checkout", " ".join(auto["incomplete"]))
+            self.assertIn("unknown", " ".join(auto["incomplete"]))
+            candidates = {r["path"]: r for r in auto["candidates"]}
+            self.assertEqual(set(candidates), {NAME, "other.md", "open.py"})
+            self.assertEqual(candidates[NAME]["commit"], latest)
+            self.assertIsNone(candidates[NAME]["tree"])
+            self.assertFalse(candidates[NAME]["recoverable"])
+            self.assertEqual(candidates["open.py"]["layer"], "pending")
+            self.lookup("", "--branch", "chat/retry", "--recover", client=client, reject=True)
         other, = self.lookup("open.py", "--file")["matches"]
         self.assertEqual((other["layer"], other["locations"][0]["tree"]), ("untracked", 3))
         self.assertEqual(self.git(self.home, "worktree", "list", "--porcelain", "-z"), listing)
@@ -380,6 +476,9 @@ class Lookup(Fixture):
             folder.symlink_to(empty, target_is_directory=True)
         try:
             self.assertIn("prunable ", self.git(self.home, "worktree", "list", "--porcelain"))
+            discovery = self.lookup("")
+            self.assertTrue(discovery["incomplete"])
+            self.assertFalse(discovery["candidates"])
             report = self.lookup("Resume upload", "--phrase")
             self.assertEqual(report["status"], "incomplete")
             self.assertFalse(report["matches"])
@@ -448,6 +547,9 @@ class Lookup(Fixture):
         for ref in ("refs/stash", "refs/remotes/origin/saved", "refs/tags/sample"):
             self.git(self.home, "update-ref", ref, deleted)
         self.git(self.home, "branch", "-D", "gone")
+        discovery = self.lookup("")
+        self.assertFalse(discovery["incomplete"])
+        self.assertFalse(discovery["candidates"])
         for mode, text in (("--phrase", "Resume upload"), ("--file", NAME)):
             result = self.lookup(text, mode)
             self.assertEqual((result["status"], result["matches"]), ("none", []))
@@ -492,6 +594,11 @@ class Lookup(Fixture):
         self.assertEqual(result["skipped"]["unavailable or excluded file"], 2)
         for value in ("alias", "config.py", ".env", "redirect.py"):
             self.assertNotIn(value, json.dumps(result))
+        discovery = self.lookup("")
+        self.assertTrue(discovery["incomplete"])
+        self.assertFalse(discovery["candidates"])
+        for value in ("alias", "config.py", ".env", "redirect.py"):
+            self.assertNotIn(value, json.dumps(discovery))
 
     def test_limits_preserve_open_work_and_flag_unknown_branches(self):
         self.commit(self.agent, NEW)
@@ -504,6 +611,9 @@ class Lookup(Fixture):
                 self.assertEqual(result["status"], "incomplete")
                 self.assertIn("limit", result["skipped"])
                 self.assertIn("untracked", {m["layer"] for m in result["matches"]})
+                discovery = locator.discover(auto, self.home)
+                self.assertIn("limit", " ".join(discovery["incomplete"]))
+                self.assertIn("draft.py", [r["path"] for r in discovery["candidates"]])
 
     def test_missing_tip_does_not_hide_good_branch_or_leak_ref(self):
         self.commit(self.agent, NEW)

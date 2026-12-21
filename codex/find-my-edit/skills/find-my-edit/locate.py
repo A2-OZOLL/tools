@@ -1,4 +1,4 @@
-"""Read-only file/phrase lookup used by auto.py. Only metadata goes to stdout."""
+"""Read-only discovery and file/phrase lookup. Only metadata goes to stdout."""
 from collections import Counter
 import os
 from pathlib import Path
@@ -221,7 +221,6 @@ def describe(hits, partial):
 
 def lookup(a, home, phrase, raw):
     f = a.f
-    errors = (f.Stop, OSError, UnicodeError, subprocess.TimeoutExpired)
     text = raw.decode("utf-8").removesuffix("\n").removesuffix("\r")
     f.require(0 < len(raw) <= 1024 and text.strip() and text.isprintable()
               and not f.RISK.search(raw), "Use one short, non-sensitive query on stdin")
@@ -231,6 +230,45 @@ def lookup(a, home, phrase, raw):
         text = text.replace("\\", "/").removeprefix("./")
         f.require(a.safe_path(text), "Use a plain filename or a repo-relative path")
         query = os.path.normcase(text)
+    return _search(a, home, phrase=phrase, query=query, text=text)
+
+
+def discover(a, home, selected=None, branch_filter=None):
+    """Use the same bounded source list even when there is no literal hint."""
+    return _search(a, home, automatic=True, selected=selected, branch_filter=branch_filter)
+
+
+def discovery_report(here, active, hits, gaps, shallow):
+    # Keep live previews separate from historical leads. Group branch aliases by
+    # full file commit, never by a short ID, tip, date or number of changed files.
+    candidates = []
+    sources = {}
+    for row, identity in active:
+        candidates.append(row)
+        sources.setdefault(row["path"], set()).add(identity)
+    for (name, _, commit, _), hit in hits.items():
+        locations = hit["locations"]
+        first = locations[0]
+        candidates.append({**hit, "branch": first["branch"], "source": first["tip"], "tree": None,
+                           "status": "review", "recoverable": False,
+                           "reason": "No checkout. Review this file commit against your index and working file."})
+        sources.setdefault(name, set()).add(commit)
+    incomplete = [f"{reason} ({count})" for reason, count in gaps.items()]
+    if gaps["missing checkout"]:
+        incomplete.append("Pending edits in a missing checkout are unknown.")
+    report = {"home": here[:12], "incomplete": incomplete, "candidates": candidates}
+    competing = sorted(name for name, edits in sources.items() if len(edits) > 1)
+    if competing:
+        report["competing_paths"] = competing
+    if shallow:
+        report["shallow"] = True
+    return report
+
+
+def _search(a, home, *, phrase=False, query=None, text=None, automatic=False,
+            selected=None, branch_filter=None):
+    f = a.f
+    errors = (f.Stop, OSError, UnicodeError, subprocess.TimeoutExpired)
 
     a.check_root(home)
     f.regular(home / ".git")
@@ -243,6 +281,8 @@ def lookup(a, home, phrase, raw):
     here = object_id(f, a.oid(home))
     end = time.monotonic() + SECONDS
     hits, gaps, cache = {}, Counter(), {}
+    active = []
+    home_index = None
     examined = paths_seen = tips_checked = 0
     missing = {}
     branch_counts = Counter(branch for _, branch, _ in trees)
@@ -256,10 +296,14 @@ def lookup(a, home, phrase, raw):
         # Always check pending layers first. Aliases of an unchecked tip share
         # one history walk and never acquire a disk file or an index.
         for number, (repo, branch, info) in enumerate(trees, 1):
-            if repo != home:
+            if repo != home and (branch_filter is None or branch == branch_filter):
                 yield number, repo, [branch], info, None
         if snapshot is not None:
             for tip, branches in branch_tips(a, snapshot, trees, missing, here, gaps).items():
+                if branch_filter is not None:
+                    if branch_filter not in branches:
+                        continue
+                    branches = [branch_filter]
                 yield None, home, branches, None, tip
 
     def read(item, doc_query):
@@ -352,6 +396,7 @@ def lookup(a, home, phrase, raw):
             else:
                 tips_checked += 1
                 f.require(f.git(home, "cat-file", "-t", tip).strip() == b"commit", "Missing branch commit")
+            verified_base = True
             try:
                 bases = f.git(home, "merge-base", "--all", here, tip).decode().split()
                 f.require(len(bases) == 1, "Check common history")
@@ -369,6 +414,7 @@ def lookup(a, home, phrase, raw):
                 gaps["unverified shallow range" if shallow else "unverified history"] += 1
                 if number is None:
                     continue
+                verified_base = False
                 base = tip  # Still check pending work, without attributing any history.
             if number is None:
                 pending, committed = set(), committed_paths(f, home, base, tip)
@@ -380,7 +426,10 @@ def lookup(a, home, phrase, raw):
                 pending, committed = a.changed(repo, base, skip_submodules=True)
             names = []
             for name in sorted(pending | committed):
-                if not phrase and os.path.normcase(name if "/" in text else name.rsplit("/", 1)[-1]) != query:
+                if automatic:
+                    if selected is not None and name != selected:
+                        continue
+                elif not phrase and os.path.normcase(name if "/" in text else name.rsplit("/", 1)[-1]) != query:
                     continue
                 if not a.safe_path(name) or f.RISK.search(os.fsencode(name)) or len(name) > 512:
                     gaps["excluded path"] += 1
@@ -390,21 +439,47 @@ def lookup(a, home, phrase, raw):
                     break
                 paths_seen += 1
                 names.append(name)
+            # Live previews retain the existing case-collision check against the
+            # home index. A branch without a checkout never enters preview().
+            preview = automatic and number is not None
+            if preview and names and home_index is None:
+                home_index = a.files(home, here, True)
+                home_names = {n.casefold(): n for n in home_index}
             # Restrict tree reads to changed paths, in short batches even on Windows.
             for start in range(0, len(names), 24):
                 batch = names[start:start+24]
-                tables = (a.files(repo, base, False, batch), a.files(repo, tip, False, batch),
-                          a.files(repo, tip, True, batch) if number is not None else {},
-                          a.files(home, here, False, batch), a.files(home, here, True, batch))
+                baseline = a.files(repo, base, False, batch)
+                source_index = a.files(repo, tip, True, batch) if number is not None else {}
+                if not preview:
+                    tables = (baseline, a.files(repo, tip, False, batch), source_index,
+                              a.files(home, here, False, batch), a.files(home, here, True, batch))
                 for name in batch:
                     if time.monotonic() >= end:
                         gaps["limit"] += 1
                         break
                     try:
-                        inspect(name, tables)
+                        if not preview:
+                            inspect(name, tables)
+                            continue
+                        row, _ = a.preview(home, repo, branch, tip, name, pending, committed,
+                                           baseline, source_index, home_index, home_names)
+                        if row is None:
+                            continue
+                        identity = number
+                        if not verified_base:
+                            row.update(status="review", reason="Unverified history. Review pending work locally.")
+                        elif row["layer"] == "committed":
+                            try:
+                                identity = origins(f, repo, here, tip, name, None)[0][0]
+                                row["commit"] = identity[:12]
+                            except errors:
+                                gaps["unverified file history"] += 1
+                        active.append((row, identity))
                     except errors:
                         gaps["unavailable or excluded file"] += 1
                 if time.monotonic() >= end:
+                    if start + len(batch) < len(names):
+                        gaps["limit"] += 1
                     break
             if number is not None:
                 f.require(a.oid(repo) == tip, "Source moved")
@@ -415,6 +490,8 @@ def lookup(a, home, phrase, raw):
     f.require(a.oid(home) == here and registrations(f, home) == trees
               and all(missing_leaf(a, path) for path, _ in missing.values()),
               "Worktree changed. Run the search again.")
+    if automatic:
+        return discovery_report(here, active, hits, gaps, shallow)
     # Commit subjects are leads only. Never let a message masquerade as the
     # origin when there is line evidence or an incomplete content search.
     rows = [row for row in hits.values() if row["basis"] != "subject"]

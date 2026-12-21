@@ -114,7 +114,59 @@ def combine(base, incoming, current):
     return value
 
 
+def preview(home, repo, branch, tip, name, pending, committed, baseline, source_index, index, names):
+    """Evaluate a file in a verified, open worktree. Only recovery keeps the bytes."""
+    row = {"branch": branch, "path": name, "source": tip[:12],
+           "layer": "mixed" if name in pending and name in committed else
+                    "pending" if name in pending else "committed"}
+    try:
+        f.require(names.get(name.casefold(), name) == name, "Case mismatch")
+        for tree in (index, source_index, baseline):
+            f.require(name not in tree or tree[name][0] in (b"100644", b"100755"),
+                      "Link, conflict, submodule or sparse entry")
+        if name not in index:
+            f.require(f.git(home, "check-ignore", "-q", "--", name, status_only=True) == 1,
+                      "Ignored destination")
+        before = f.blob(repo, baseline.get(name))
+        incoming = f.read_local(repo, name)
+        working = f.read_local(home, name)
+        staged = f.blob(home, index.get(name))
+        for data in (before, incoming, working, staged):
+            usable(data)
+        f.require(incoming is not None, "Deletion or absent source")
+        if clean(incoming) == clean(before):
+            if name in pending and clean(f.blob(repo,source_index.get(name))) != clean(incoming):
+                raise f.Stop("Staged change is absent on source disk")
+            return None, None
+        if clean(incoming) == clean(working):
+            return None, None
+        f.require(not (name in index and working is None), "Deleted in current checkout")
+        f.require(not (name not in index and (working is not None or before is not None)),
+                  "Untracked destination or local deletion")
+        f.require(not (name in baseline and name in source_index and
+                       baseline[name][0] != source_index[name][0]), "File mode changed")
+        f.require(name in baseline or source_index.get(name,(None,))[0] != b"100755",
+                  "Executable addition")
+        combine(before, incoming, staged)
+        merged = combine(before, incoming, working)
+        if merged == working:
+            return None, None
+        if not merged:
+            raise f.Stop("Empty result requires review")
+        usable(merged)
+        row["status"] = "ready"
+        row["goal"] = "new" if working is None else "update"
+        row["home_sha256"] = hashlib.sha256(working).hexdigest() if working is not None else None
+        row["result_sha256"] = hashlib.sha256(merged).hexdigest()
+        return row, merged
+    except (f.Stop, OSError, UnicodeError, subprocess.TimeoutExpired) as err:
+        row["status"] = "review"
+        row["reason"] = str(err) if isinstance(err, f.Stop) else "Cannot read or combine"
+    return row, None
+
+
 def scan(home, selected=None, branch_filter=None):
+    """Recovery eligibility only. Branches without a checkout never enter this path."""
     f.require(f.GIT and f.local(home), "Use local Git")
     home = home.resolve(strict=True)
     trees = f.worktrees(home)
@@ -147,53 +199,12 @@ def scan(home, selected=None, branch_filter=None):
                 if not safe_path(name):
                     incomplete.append("path excluded")
                     continue
-                row = {"branch": branch, "path": name, "source": tip[:12],
-                       "layer": "mixed" if name in pending and name in committed else
-                                "pending" if name in pending else "committed"}
-                try:
-                    f.require(names.get(name.casefold(), name) == name, "Case mismatch")
-                    for tree in (index, source_index, baseline):
-                        f.require(name not in tree or tree[name][0] in (b"100644", b"100755"),
-                                  "Link, conflict, submodule or sparse entry")
-                    if name not in index:
-                        f.require(f.git(home, "check-ignore", "-q", "--", name, status_only=True) == 1,
-                                  "Ignored destination")
-                    before = f.blob(repo, baseline.get(name))
-                    incoming = f.read_local(repo, name)
-                    working = f.read_local(home, name)
-                    staged = f.blob(home, index.get(name))
-                    for data in (before, incoming, working, staged):
-                        usable(data)
-                    f.require(incoming is not None, "Deletion or absent source")
-                    if clean(incoming) == clean(before):
-                        if name in pending and clean(f.blob(repo,source_index.get(name))) != clean(incoming):
-                            raise f.Stop("Staged change is absent on source disk")
-                        continue
-                    if clean(incoming) == clean(working):
-                        continue
-                    f.require(not (name in index and working is None), "Deleted in current checkout")
-                    f.require(not (name not in index and (working is not None or before is not None)),
-                              "Untracked destination or local deletion")
-                    f.require(not (name in baseline and name in source_index and
-                                   baseline[name][0] != source_index[name][0]), "File mode changed")
-                    f.require(name in baseline or source_index.get(name,(None,))[0] != b"100755",
-                              "Executable addition")
-                    combine(before, incoming, staged)
-                    merged = combine(before, incoming, working)
-                    if merged == working:
-                        continue
-                    if not merged:
-                        raise f.Stop("Empty result requires review")
-                    usable(merged)
-                    row["status"] = "ready"
-                    row["goal"] = "new" if working is None else "update"
-                    row["home_sha256"] = hashlib.sha256(working).hexdigest() if working is not None else None
-                    row["result_sha256"] = hashlib.sha256(merged).hexdigest()
-                    copies.append((row, merged))
-                except (f.Stop, OSError, UnicodeError, subprocess.TimeoutExpired) as err:
-                    row["status"] = "review"
-                    row["reason"] = str(err) if isinstance(err, f.Stop) else "Cannot read or combine"
-                results.append(row)
+                row, data = preview(home, repo, branch, tip, name, pending, committed,
+                                    baseline, source_index, index, names)
+                if row is not None:
+                    results.append(row)
+                    if data is not None:
+                        copies.append((row, data))
             f.require(tip == oid(repo), "Source moved")
         except (f.Stop, OSError, UnicodeError, subprocess.TimeoutExpired):
             incomplete.append("worktree unavailable or changed")
@@ -244,19 +255,22 @@ def main():
     if args.path is not None:
         f.require(safe_path(args.path), "Unsupported or sensitive path")
     f.require(f.local(args.repo), "Use local Git")
-    if lookup:
+    if not args.recover:
         check_root(args.repo)
     home = Path(f.git(args.repo, "rev-parse", "--show-toplevel").decode().rstrip("\r\n"))
-    if lookup:
+    if args.recover:
+        result = recover(home, args.path, args.branch)
+    else:
         location = Path(__file__).with_name("locate.py")
         module = importlib.util.spec_from_file_location("local_lookup", location)
         finder = importlib.util.module_from_spec(module)
         module.loader.exec_module(finder)
-        result = finder.lookup(sys.modules[__name__], home, args.phrase, sys.stdin.buffer.read(1025))
-        print(result["summary"] if args.brief else json.dumps(result, ensure_ascii=True, indent=2))
-        return
-    result = recover(home, args.path, args.branch) if args.recover else scan(home, args.path, args.branch)[0]
-    print(json.dumps(result, ensure_ascii=True, indent=2))
+        api = sys.modules[__name__]
+        if lookup:
+            result = finder.lookup(api, home, args.phrase, sys.stdin.buffer.read(1025))
+        else:
+            result = finder.discover(api, home, args.path, args.branch)
+    print(result["summary"] if args.brief else json.dumps(result, ensure_ascii=True, indent=2))
 
 
 if __name__ == "__main__":

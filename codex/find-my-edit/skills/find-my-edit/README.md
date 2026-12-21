@@ -2,15 +2,24 @@
 
 ## Start with a sentence
 
-> Find the missing change from my other chat. Keep my local work intact.
+> The other chat finished but the button never changed. Find the edit and leave my work untouched.
 
-The assistant can start from the current project, with no filename. Discovery reads the other linked checkouts. A request to recover one unambiguous edit can produce a private merged copy outside Git. The original code stays in place. Use the filename lookup below for a more detailed check.
+Open the intended Git project and ask in your own words. The assistant can run `auto.py` without arguments. It checks linked worktrees and surviving local branches even if the temporary checkout closed. No filename, exact wording or workspace location required.
+
+In a fictional project, a chat closed its checkout but left the local branch `chat/retry`. Automatic discovery found two files.
+
+| File | Latest file change | Branch tip |
+| --- | --- | --- |
+| `ui panel/Retry button.py` | `6e48f74425ba` | `491bc4ec930c` |
+| `note.md` | `491bc4ec930c` | `491bc4ec930c` |
+
+The button file is the place to start. To identify the commit that added a particular label, search for its exact wording.
 
 ## Find an edit after the checkout closes
 
 > My other chat added “Resume upload”. Find the commit in this repo even if the checkout closed. Leave everything untouched.
 
-In a disposable project, a chat added the label, edited the color in the same file, then changed a separate note. We removed the clean checkout and kept its local branch. The phrase found the label commit. The filename found the later color change, `6e48f74425ba`. The branch tip only changed the note.
+The phrase finds the earlier label edit. The latest change to the button file only changed its color.
 
 ```text
 committed 042b642e3d00 | chat/retry (no checkout, tip 491bc4ec930c) | ui panel/Retry button.py:1
@@ -28,7 +37,8 @@ Run from the intended project with the installed script path. These PowerShell e
 - If a folder disappears while Git still lists it as prunable, a verified branch commit can still appear. The result stays incomplete because pending edits are unknown. The lookup leaves the registration untouched.
 - File lookup accepts a basename or repo-relative path. Phrase lookup checks case-insensitive literal fragments in new or changed lines. It attributes a committed line at the source revision to the last commit that touched it. If no changed line matches a divergent path, it checks up to 32 unmerged commit subjects for that path. Subject hits need review. Output includes matching path and branch metadata. It omits source text and commit subjects.
 - Both hints check linked worktrees and surviving unmerged local branches in this trusted repository. They skip remote refs, separate clones, stashes, deleted branches and exact versions already at home. Removed text, reverted changes and unchanged line moves are outside the line search. Uncommitted files from a removed checkout cannot be found this way.
-- Lookup is read-only. No-hint discovery, detailed conflict checks and recovery copies still require a checkout. A match cannot prove authorship or a clean fit. If a branch changes during the scan, repeat the lookup.
+- Discovery is read-only. In automatic results, `commit` identifies the file change and `source` identifies the branch tip. Check `locations` for shared commits, `competing_paths` for alternatives and `incomplete` for gaps. Rerun after changes.
+- A result with `tree: null` is for review only. Conflict previews and private recovery copies require an open linked checkout. A match cannot prove authorship or a clean fit.
 - Limits are 64 other worktrees, 256 local branch names, 64 additional distinct tips and 320 candidate paths, with a 90-second soft budget and Git command timeouts. Skipped work, unsafe data or unverified history can make results incomplete. Files over 512 KiB, more than 48 matching new lines in a committed file and local clean filters on a checkout can require a narrower check.
 
 ## Specific files
