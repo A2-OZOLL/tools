@@ -45,7 +45,9 @@
   const copyQuestion=get('copy-question'),question=get('question'),manual=get('manual');
   const copyExample=get('copy-example'),linkStatus=get('link-status');
   const linkBox=get('manual-link'),linkText=get('example-url');
-  const exampleBase=document.querySelector('link[rel="canonical"]').href+'#demo-';
+  // A cached page may predate the optional example-link controls.
+  const exampleBase=document.querySelector('link[rel="canonical"]')?.href;
+  const canShare=copyExample&&linkStatus&&linkBox&&linkText&&exampleBase;
   const status=get('question-status'),reading=get('reading'),drop=get('drop'),half=get('half');
   let points=null, report=null, own=false, revision=0, copyAttempt=0;
 
@@ -147,16 +149,18 @@
   }
   let linkAttempt=0;
   function clearLink(){
+    if(!canShare)return;
     linkAttempt++;
     linkStatus.textContent=linkText.textContent='';
     linkBox.hidden=true;
     copyExample.textContent='Copy example link';
+    copyExample.hidden=copyExample.disabled=exampleTime()===null;
   }
-  copyExample.onclick=async()=>{
+  if(canShare)copyExample.onclick=async()=>{
     const value=exampleTime();
     if(value===null)return;
     clearLink();
-    const attempt=linkAttempt, url=exampleBase+value;
+    const attempt=linkAttempt, url=exampleBase+'#demo-'+value;
     try{
       await navigator.clipboard.writeText(url);
       if(attempt!==linkAttempt)return;
@@ -179,7 +183,6 @@
   function clearReading(){
     report=null;
     clearLink();
-    copyExample.hidden=copyExample.disabled=true;
     display.hidden=half.hidden=true;
     copyQuestion.disabled=true;
     plot.replaceChildren();drop.replaceChildren();
@@ -205,7 +208,6 @@
     }
     copyQuestion.disabled=false;
     clearLink();
-    copyExample.hidden=copyExample.disabled=exampleTime()===null;
     display.hidden=false;
     scrub.value=String(n);
     scrub.setAttribute('aria-valuetext',n+' seconds after join');
