@@ -242,7 +242,8 @@ def scan(path, client=False):
     # lexer masks comments and strings. Track the Connect parentheses so a
     # callback that has ended cannot decide the recipient of a later send.
     clicker, depth = None, 0
-    lines = iter(enumerate(clean.splitlines(),1))
+    source = clean.splitlines()
+    lines = iter(enumerate(source,1))
     for line_no, raw in lines:
         line = raw.strip().rstrip(";").strip()
         decl = re.fullmatch(r"local\s+(\w+)\s*=\s*(.*)",line)
@@ -283,7 +284,7 @@ def scan(path, client=False):
         check(remote and remote[:2]==("game",RS), f"Unresolved event at {where}")
         args = [s.strip() for s in fire[3].strip().rstrip(",").split(",")]
         tag = literal(args[1]) if len(args)>1 else None
-        yield remote[2:], fire[2], args, tag, path, line_no, clicker
+        yield remote[2:], fire[2], args, tag, path, line_no, clicker, source
 
 
 def target(clients,remote):
@@ -330,20 +331,62 @@ def damage_schema(args):
         extra=set(fields)-{amount,point}
         check(not extra or (len(extra)==1 and next(iter(extra)).lower() in {"hit","confirmed"}),
               "Unrecognized damage report fields")
-        return {"amount":amount,"point":point,"flag":next(iter(extra),None)}
+        return {"amount":amount,"point":point,"flag":next(iter(extra),None)}, fields[amount]
     check(len(args)==3 and all(re.fullmatch(DOTTED,a) for a in args[1:]),
           "Expected damage and point arguments or an inline damage report")
     names=[a.split(".")[-1].lower() for a in args[1:]]
     amount=single([n for n,k in enumerate(names,1) if k in AMOUNTS],"damage argument")
     point=single([n for n,k in enumerate(names,1) if k in POINTS],"position argument")
-    return {"amount":amount,"point":point}
+    return {"amount":amount,"point":point}, args[amount]
+
+
+def check_applied_damage(source, path, send_line, reported):
+    # Look for a specific contradiction in the same straight-line block. The
+    # reported value is the input to a scaled deduction, not its result. Use
+    # masked source and follow at most one local binding, never evaluate Luau.
+    if not re.fullmatch(DOTTED, reported):
+        return
+    value = re.escape(reported)
+    scaled = value + r"\s*\*\s*\(\s*1\s*-\s*" + DOTTED + r"\s*\)"
+    binding = None
+    for i in range(send_line-2, -1, -1):
+        line = source[i].strip().rstrip(";").strip()
+        if not line:
+            continue
+        if re.search(r"\bfunction\b", line) or re.match(r"(?:end|if|else|elseif|do|for|while|repeat|until|return)\b", line):
+            return
+        if re.match(r"(?:local\s+)?"+value+r"\s*[-+*/%]?=(?!=)",line):
+            return  # A later assignment can replace the reported value.
+        if binding is None:
+            match = re.fullmatch(r"("+DOTTED+r")\s*(?:-=|=\s*\1\s*-)\s*(.+)",line)
+            if not match:
+                continue
+            deduction = i+1
+            expr = match[2]
+            if expr == reported:
+                return
+            if re.fullmatch(IDENT,expr):
+                binding = re.escape(expr)
+                continue
+        else:
+            match = re.fullmatch(r"local\s+"+binding+r"\s*=\s*(.+)",line)
+            if not match:
+                if re.match(binding+r"\s*[-+*/%]?=",line):
+                    return
+                continue
+            expr = match[1]
+        if re.fullmatch(scaled,expr) or re.fullmatch(r"math\.floor\s*\(\s*"+scaled+r"\s*\)",expr):
+            raise ValueError(f"{path.name}:{send_line} reports pre-mitigation {reported}. "
+                             f"The deduction on line {deduction} can be zero. "
+                             "Send the applied damage after mitigation.")
+        return
 
 
 def discover(project):
     clients, servers, events = maps(project)
     sends = [s for path in servers for s in scan(path)]
     options = []
-    for route, method, args, tag, path, line, clicker in sends:
+    for route, method, args, tag, path, line, clicker, source in sends:
         if not route or method!="FireClient" or route[-1].lower() in {"damagetaken","damagereceived","incomingdamage"}:
             continue
         damage = route[-1].lower() in DAMAGE
@@ -360,7 +403,8 @@ def discover(project):
         check(route in events, f"Missing declared RemoteEvent for {route}")
         if damage:
             check(sum(s[0]==route for s in sends)==1,"Ambiguous damage senders")
-            schema=damage_schema(args)
+            schema,reported=damage_schema(args)
+            check_applied_damage(source,path,line,reported)
             options.append((route,None,schema,path,line,recipient))
             continue
         siblings = [s for s in sends if s[0]==route]

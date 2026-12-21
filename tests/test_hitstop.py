@@ -130,6 +130,67 @@ end)
                     self.assertNotIn("python -ISB", text)
                     self.assertEqual(snapshot(self.place), before)
 
+    def test_pre_mitigation_report_never_offers_or_writes_a_client(self):
+        original = self.sender.read_text()
+        token = self.plan()
+        for deduction, payload in (
+            ("hp -= math.floor(amount * (1 - shield))", "amount = amount,"),
+            ("local used = math.floor(amount * (1 - shield))\n    hp -= used", "amount = amount,"),
+            ("hp = hp - amount * (1 - shield)", "amount = amount,"),
+            ("hp -= math.floor(amount * (1 - shield))", "actualDamage = amount,"),
+            ("hp -= math.floor(amount * (1 - shield))", "pad.Position, amount"),
+        ):
+            with self.subTest(deduction=deduction, payload=payload):
+                body = original.replace("hp -= amount", "local shield = (hp < 80) and 1 or 0.5\n    " + deduction)
+                if payload.startswith("pad."):
+                    body = re.sub(r"FireClient\(player, \{.*?\}\)", "FireClient(player, " + payload + ")", body, flags=re.S)
+                else:
+                    body = body.replace("amount = amount,", payload)
+                self.sender.write_bytes(body.encode())
+                before = snapshot(self.place)
+                for command in (("plan", self.place), ("install", self.project),
+                                ("install", self.project, token), ("verify", self.project)):
+                    text = self.cli(*command, ok=False)
+                    self.assertIn("pre-mitigation", text)
+                    self.assertIn("Score.server.luau:", text)
+                    self.assertIn("applied", text)
+                    self.assertNotIn("python -ISB", text)
+                    self.assertFalse(self.client.exists())
+                    self.assertEqual(snapshot(self.place), before)
+
+    def test_applied_damage_and_unrelated_calculations_remain_installable(self):
+        original = self.sender.read_text()
+        for calculation, reported in (
+            ("local shield = 1\n    local used = math.floor(amount * (1 - shield))\n    hp -= used", "used"),
+            ("local shield = 0.5\n    amount = math.floor(amount * (1 - shield))\n    hp -= amount", "amount"),
+            ("local shield = 0.5\n    local before = hp\n    hp -= math.floor(amount * (1 - shield))\n    local lost = before - hp", "lost"),
+            ('hp -= amount\n    -- hp -= math.floor(amount * (1 - shield))\n    print("hp -= amount * (1 - shield)")', "amount"),
+            ("hp -= amount\n    local bonus, amountExtra, ratio = 100, 5, 0.2\n    bonus -= math.floor(amountExtra * (1 - ratio))", "amount"),
+        ):
+            with self.subTest(calculation=calculation):
+                body = original.replace("hp -= amount", calculation).replace("amount = amount,", "amount = "+reported+",")
+                self.sender.write_bytes(body.encode())
+                before = snapshot(self.place)
+                result = self.cli("install", self.project, self.plan())
+                self.assertIn("Verified, unchanged", self.cli("verify", self.project))
+                self.cli("undo", self.client, self.token(result, "undo"))
+                self.assertEqual(snapshot(self.place), before)
+
+    def test_reported_value_matters_even_when_names_change(self):
+        source = self.sender.read_text().replace("local amount =", "local rolled =")
+        source = source.replace("hp -= amount", """local guard = if hp > 50 then 0.5 else 1
+    local applied = math.floor(rolled * (1 - guard))
+    hp -= applied""")
+        self.sender.write_bytes(source.replace("amount = amount,", "amount = applied,").encode())
+        safe_plan = self.plan()
+        self.sender.write_bytes(source.replace("amount = amount,", "amount = rolled,").encode())
+        before = snapshot(self.place)
+        for args in (("plan", self.place), ("install", self.project, safe_plan)):
+            text = self.cli(*args, ok=False)
+            self.assertIn("pre-mitigation rolled", text)
+            self.assertNotIn("python -ISB", text)
+            self.assertEqual(snapshot(self.place), before)
+
     def test_previous_click_callback_does_not_choose_a_later_recipient(self):
         self.sender.write_bytes(b'''local storage = game:GetService("ReplicatedStorage")
 local channel = storage.Feedback.DamageDealt
