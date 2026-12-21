@@ -2,7 +2,9 @@ Find the missing edit in my current Git project. Start from the task and local G
 
 Use git worktree list --porcelain. In this checkout and its linked worktrees, inspect git status --short, changed paths and recent local commits. Include staged, unstaged, untracked, renamed and deleted paths. Disable optional locks, lazy fetching, external diffs and text conversion. Use literal path arguments.
 
-For a phrase or filename, also check unmerged local branches with no checkout. Read their commits directly without switching branches. Trace a surviving phrase to the commit that changed its line. For a filename, show the latest outstanding change to that file. Distinguish both from the branch tip. Skip remote refs, stashes and deleted branches. Flag incomplete history or competing matches.
+Even without a phrase or filename, check unmerged local branches with no checkout. Use git branch --no-merged HEAD and inspect local commits without switching branches. Compare each tip to its merge base with HEAD. Group names pointing to the same tip. Skip remote refs, stashes and deleted branches. Flag incomplete history or competing matches.
+
+Use the task to narrow the changed paths. For each likely file, distinguish the latest outstanding file edit from the branch tip. Trace a surviving phrase to the commit that changed its line. If the folder is gone, only its committed work can be found on the branch. Do not create a checkout or recover files.
 
 Match candidates to the task, branch differences and commit history. Compare the likely change with both the current index and working file. Check the common base and overlapping lines in memory. Never apply, export or switch anything.
 
