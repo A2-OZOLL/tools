@@ -1,6 +1,6 @@
 # A2-OZOLL tools
 
-Give your coding assistant this repository and one sentence. No account with us, API key or form. Both tools work locally in Codex and Claude Code. Your assistant must have access to your project and may use its usual credits.
+Give your coding assistant this repository and one sentence. No account with us, API key or form. The guides work locally in Codex and Claude Code. Your assistant must have access to your project and may use its usual credits.
 
 ### “My other chat fixed something. Where did it go?”
 
@@ -9,6 +9,16 @@ Give your coding assistant this repository and one sentence. No account with us,
 ### “How long before someone can actually play my Roblox game?”
 
 [First Five](codex/roblox-first-five/skills/roblox-first-five/SKILL.md) traces the first meaningful action in Luau source. It separates time spent waiting for an opponent from timers that run together. You only need a retention export if you want to compare against a player curve.
+
+### “Can a player pay twice after rejoining?”
+
+Give Codex or Claude Code [START.md](START.md) as a link or local file and paste this in your open Roblox project.
+
+> Run Rejoin Check on my unlock.
+
+This guide needs no plugin. It separates what survives a reload from whether disconnecting actually saves. Without a trusted local runner, the result is UNVERIFIED.
+
+To try the [fictional example](tests/rejoin.luau) with an existing Lune installation, review the local file and run `lune run tests/rejoin.luau` from this folder. Reload after paying 25 coins and again after the first retry. Starting with 50 coins, a lost pending record leaves 0 coins and no reward. Saving it leaves 25 coins and one reward.
 
 ## For an assistant reading this link
 
@@ -36,7 +46,7 @@ codex plugin add roblox-first-five@a2-ozoll-tools
 codex plugin add find-my-edit@a2-ozoll-tools
 ```
 
-Ask either question above in your project. A filename or a description of the promised action can narrow the search.
+Ask about a missing edit or the first playable action in your project. A filename or a description of the promised action can narrow the search.
 
 > Use Find My Edit to find Scoreboard.lua in this repo's linked worktrees. Show which branch changed it and whether it conflicts with my own edits. Only run the dry run.
 
