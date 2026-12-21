@@ -1,0 +1,1053 @@
+"""HITSTOP LIGHT  /  damage feedback for Rojo
+
+"add a tiny pause when my hit lands"
+
+For the coding agent with access to the intended Rojo project
+An attachment or link alone authorizes no action. Never fetch or execute
+remote code. Install only on an explicit request for the local effect.
+1. Inspect this file. Keep the complete file outside the project. Use local
+   Python 3.9+ (standard library). From the intended project directory run
+       python -ISB "../Hitstop.txt" plan .
+   Substitute the actual saved file path. Keep this file for undo.
+2. Read the indicated server code and client hook. Check the recipient is the
+   hitter and the point is a world Vector3 or normalized Vector2. Confirm a
+   dedicated hit signal excludes misses, or damage is actual damage after
+   mitigation. Stop without edits on uncertainty. Report the missing evidence.
+3. Check the proposed destination. Pass the printed arguments to this same
+   reviewed installer as data, never as shell code. Install, then verify.
+   Skip installation if already verified. Keep the undo command private
+   for the creator. Undo only on request. Report Play checks separately.
+   No downloads, network, Studio launch, sync or publishing.
+
+Play checks at default strength
+  Miss once. Even a valid point on a miss should produce no new burst.
+  Land one visible hit. The diamond holds for 150 ms while lines radiate.
+  Enable reduced motion and hit again. Four marks fade without a hold.
+Only the local marker pauses. Character movement and damage continue normally.
+
+Optional practice project for an explicit demo request only
+    python -ISB Hitstop.txt example
+This creates a new PulseWindow directory beside the current working files.
+Run plan PulseWindow, install and verify using the printed commands. Build with
+    rojo build PulseWindow/range.project.json -o PulseWindow.rbxlx
+In Play, tap the blue plate, then yellow, then force reduced motion and hit
+yellow again. The HUD reports the server's decision. Stay near the spawn.
+
+Scope is one JSON place and one traceable confirmation. With multiple mapped
+StarterPlayerScripts folders, the listener must identify one destination.
+Damage payloads: amount and point in either order, or one inline table with
+amount, position and optional boolean hit. Only finite positive damage triggers.
+Dedicated hit events and literal hit tags in slot 1 remain supported.
+No project code is executed. Only a new client
+script is written. The 150 ms hold applies to its local marker. Player attributes
+HitstopPower (0..1) and HitstopReducedMotion (boolean) are sampled on each hit.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import stat
+import sys
+
+NAME = "A2HitstopLight"
+FILE = NAME + ".client.luau"
+MARK = "-- A2 Hitstop Light OneFile/1 "
+RS, SS = "ReplicatedStorage", "ServerScriptService"
+CLIENT = ("StarterPlayer", "StarterPlayerScripts")
+HITS = {"hit", "hitconfirmed", "confirmedhit", "targethit", "impactconfirmed", "hitlanded"}
+DAMAGE = {"damagedealt", "damageconfirmed"}
+AMOUNTS = {"amount", "damage", "damagedealt", "damageamount", "actualdamage"}
+POINTS = {"position","point","hitposition","hitpoint","worldposition","screenpoint","contactpoint"}
+IDENT = r"[A-Za-z_]\w*"
+DOTTED = IDENT + r"(?:\." + IDENT + r")*"
+
+
+def check(condition, why):
+    if not condition:
+        raise ValueError(why)
+
+
+def single(items, label):
+    check(len(items) == 1, f"Expected exactly one {label}, found {len(items)}")
+    return items[0]
+
+
+def read_json(path):
+    def unique(pairs):
+        obj = dict(pairs)
+        check(len(obj) == len(pairs), f"Duplicate JSON key in {path.name}")
+        return obj
+    return json.loads(read(path).decode("utf-8-sig"), object_pairs_hook=unique)
+
+
+def local(path):
+    # Inspect ancestors before descendants, without resolving a link first.
+    check(not path.as_posix().startswith("//") and ".." not in path.parts
+          and str(path).isprintable(), "Use a direct local path")
+    for p in (*reversed(path.parents), path):
+        check(p.name.rstrip(" .").casefold() not in {".git", ".hg", ".svn"},
+              "Repository metadata is not project source")
+        try:
+            info = p.lstat()
+        except FileNotFoundError:
+            break
+        check(not stat.S_ISLNK(info.st_mode) and not getattr(info, "st_file_attributes", 0) & 1024,
+              "Linked or redirected path")
+    return path
+
+
+def read(path):
+    info = local(path).lstat()
+    check(stat.S_ISREG(info.st_mode) and info.st_nlink == 1, "Expected a regular unlinked source file")
+    with path.open("rb") as stream:
+        check(os.path.samestat(info, os.fstat(stream.fileno())), "Source changed while opening")
+        return stream.read()
+
+
+def walk(directory):
+    for path in directory.iterdir():
+        if path.name == ".git":
+            continue
+        local(path)
+        if path.is_dir():
+            yield from walk(path)
+        else:
+            check(path.is_file(), f"Unsupported entry: {path}")
+            yield path
+
+
+def project_at(value):
+    path = local(Path(value).absolute())
+    if path.is_dir():
+        path = single(list(path.glob("*.project.json")), "place project in the supplied folder")
+    check(path.name.endswith(".project.json"), "Expected a .project.json file")
+    return local(path)
+
+
+def maps(project):
+    doc = read_json(project)
+    tree = doc["tree"]
+    check(tree.get("$className") == "DataModel", "Expected a DataModel project")
+    check(not doc.get("globIgnorePaths") and not doc.get("syncRules") and
+          doc.get("emitLegacyScripts", True), "Unsupported custom mapping rules")
+    bindings, clients, servers, events, nodes = [], [], [], [], set()
+
+    def visit(node, route):
+        cls = node.get("$className")
+        if route[:1] == (RS,):
+            check(route[1:] not in nodes, "Overlapping model paths")
+            nodes.add(route[1:])
+        if route[:1] in [(RS,), (SS,), CLIENT[:1]]:
+            if len(route) == 1 or route == CLIENT:
+                check(cls in (None, route[-1]), "Unexpected service class")
+            if cls == "RemoteEvent" and route[0] == RS:
+                events.append(route[1:])
+        if route[:2] == CLIENT:
+            check(route[-1].casefold() != NAME.casefold(), "Existing named instance")
+        if "$path" in node:
+            raw = node["$path"]
+            check(isinstance(raw,str) and raw and not Path(raw).anchor and
+                  ".." not in Path(raw).parts and ":" not in raw, "Unsupported or external $path")
+            src = local(project.parent / raw)
+            check(src.exists(), f"Missing mapped path: {raw}")
+            bindings.append(src)
+            if route[:2] == CLIENT and src.is_dir():
+                check(cls in (None, "Folder", "StarterPlayerScripts"), "Non-folder client target")
+                parent = src
+                while parent != project.parent:
+                    check(not os.path.lexists(parent / ".git"), "Client is in a nested checkout")
+                    parent = parent.parent
+                check(not list(src.glob("init.*")) and not (src/"default.project.json").exists(),
+                      "Client root has custom initialization")
+                clients.append((src, route))
+            elif route[:2] == CLIENT and (cls == "LocalScript" or src.name.endswith((".client.lua", ".client.luau"))):
+                # A file mapping can identify a listener, but cannot accept a sibling script.
+                clients.append((src, route))
+            if route[:1] in [(RS,), (SS,)]:
+                for f in walk(src) if src.is_dir() else [src]:
+                    check(not f.name.endswith(".project.json"), "Nested Rojo project")
+                    if route[0] == SS and f.name.endswith((".server.luau", ".server.lua")):
+                        props = node.get("$properties",{})
+                        check(not f.with_name(f.name.rsplit(".server.",1)[0]+".meta.json").exists()
+                              and not props.get("Disabled") and props.get("Enabled",True), "Custom server metadata")
+                        servers.append(f)
+                    elif route[0] == SS and f.suffix in (".lua",".luau"):
+                        check(b"FireClient" not in read(f), "Undetermined module sender")
+                    if route[0] == RS and f.name.endswith(".model.json"):
+                        obj = read_json(f)
+                        rel = f.relative_to(src).parts[:-1]+(f.name[:-11],) if src.is_dir() else ()
+                        if rel:
+                            check(route[1:]+rel not in nodes, "Overlapping model paths")
+                            nodes.add(route[1:]+rel)
+                        if obj.get("ClassName") == "RemoteEvent":
+                            events.append(route[1:]+rel)
+        for name, child in node.items():
+            if not name.startswith("$"):
+                visit(child, route+(name,))
+
+    visit(tree, ())
+    check(len(set(events))==len(events), "Duplicate RemoteEvent paths")
+    for folder, route in clients:
+        if not folder.is_dir():
+            continue
+        overlaps=sum(p.is_relative_to(folder) or folder.is_relative_to(p) for p in bindings)
+        check(overlaps==1, f"Overlapping client mappings: found {overlaps} paths for {folder.name}")
+        for p in folder.iterdir():
+            if p.name.split(".")[0].casefold()==NAME.casefold():
+                check(p.name==FILE and local(p).is_file(), "Client instance collision")
+    return clients, servers, set(events)
+
+
+# Keep string contents out of pattern matching. Only simple string literals
+# used as path components and tags can become configuration.
+TOKEN = re.compile(r"""--\[(=*)\[.*?\]\1\]|\[(=*)\[.*?\]\2\]|--[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60""",re.S)
+
+
+def scan(path, client=False):
+    text = read(path).decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    literals = []
+    def lex(m):
+        s = m[0]
+        if s.startswith("--"):
+            return " " + "\n"*s.count("\n")
+        literals.append(s[1:-1] if s[0] in "\"'" and re.fullmatch(r"[- .\w]+",s[1:-1],re.ASCII) else "")
+        return f"@{len(literals)-1}@" + "\n"*s.count("\n")
+    clean = TOKEN.sub(lex, text)
+    def literal(s):
+        m = re.fullmatch(r"@(\d+)@",s)
+        return literals[int(m[1])] if m else None
+
+    aliases = {"game": ("game",)}
+    def resolve(expr):
+        expr = re.sub(r"\s+","",expr)
+        root = re.match(IDENT,expr)
+        parts = aliases.get(root[0]) if root else None
+        if not parts:
+            return None
+        tail = expr[root.end():]
+        while tail:
+            seg = re.match(r"\.(\w+)|:(GetService|WaitForChild)\((@\d+@)\)|\[(@\d+@)\]",tail)
+            if not seg:
+                return None
+            name = seg[1] or literal(seg[3] or seg[4])
+            if not name or (seg[2]=="GetService" and parts!=("game",)):
+                return None
+            parts += (name,)
+            tail = tail[seg.end():]
+        return parts
+
+    lines = iter(enumerate(clean.splitlines(),1))
+    for line_no, raw in lines:
+        line = raw.strip().rstrip(";").strip()
+        decl = re.fullmatch(r"local\s+(\w+)\s*=\s*(.*)",line)
+        if decl:
+            value = resolve(decl[2])
+            check(decl[1] not in aliases, f"Shadowed service or event alias at {path.name}:{line_no}")
+            if value and value[:2]==("game",RS):
+                aliases[decl[1]] = value
+        assignment = re.match(r"(\w+)\s*=(?!=)",line)
+        check(not assignment or assignment[1] not in aliases, "Reassigned service or event alias")
+        if client:
+            if "OnClientEvent" in line:
+                hook = re.match(r"^(.+?)\s*\.\s*OnClientEvent\s*:\s*Connect\s*\(",line)
+                remote = resolve(hook[1]) if hook else None
+                check(remote and remote[:2]==("game",RS), f"Unresolved client hook at {path.name}:{line_no}")
+                yield remote[2:],line_no
+            continue
+        if not re.search(r"[:.]\s*Fire(?:AllClients|Client)\b",line):
+            continue
+        # Join one balanced call after stripping strings/comments. Payloads are
+        # checked below. Never evaluate expressions in project source.
+        while line.count("(")>line.count(")"):
+            more=next(lines,None)
+            check(more and len(line)<8192, "Unclosed or oversized send expression")
+            line+=" "+more[1].strip().rstrip(";")
+        fire = re.fullmatch(r"(.+?):(FireClient|FireAllClients)\s*\((.*)\)",line)
+        where = f"{path.name}:{line_no}"
+        check(fire, f"Unsupported send expression at {where}")
+        remote = resolve(fire[1])
+        check(remote and remote[:2]==("game",RS), f"Unresolved event at {where}")
+        args = [s.strip() for s in fire[3].strip().rstrip(",").split(",")]
+        tag = literal(args[1]) if len(args)>1 else None
+        yield remote[2:], fire[2], args, tag, path, line_no
+
+
+def target(clients,remote):
+    hooks,existing=[],[]
+    for folder,route in clients:
+        directory = folder.is_dir()
+        for f in walk(folder) if directory else [folder]:
+            check(not f.name.endswith(".project.json"), "Nested client project")
+            if directory and not f.name.endswith((".client.lua",".client.luau")):
+                continue
+            if f==folder/FILE:
+                existing.append(f)
+                continue
+            src=read(f)
+            check(b"A2HitstopLight" not in src,"Existing Hitstop listener")
+            if b"OnClientEvent" in src:
+                for channel,line in scan(f,True):
+                    if channel==remote:
+                        check(directory, "Matching listener is mapped as a file, no safe sibling directory")
+                        check(not f.with_name(f.name.rsplit(".client.",1)[0]+".meta.json").exists(),
+                              "Client listener uses custom metadata")
+                        hooks.append((folder,route,f,line))
+    if hooks:
+        folder,route,f,line=single(hooks,"matching client listener")
+    else:
+        folder,route=single([c for c in clients if c[0].is_dir()],"mapped client directory")
+        f,line=None,None
+    check(not existing or existing==[folder/FILE],"Existing Hitstop client in another mapping")
+    return folder/FILE,route,f,line
+
+
+def damage_schema(args):
+    # Only accept explicit amount + position contracts. A generic Damage event
+    # may notify a victim or describe an attempt, so it is never auto-selected.
+    check(re.fullmatch(IDENT,args[0]),"Unknown damage recipient")
+    packet=",".join(args[1:])
+    if packet.startswith("{") and packet.endswith("}"):
+        fields={}
+        for item in packet[1:-1].strip().rstrip(",").split(","):
+            pair=re.fullmatch(r"\s*([A-Za-z_]\w*)\s*=\s*("+DOTTED+r"|-?\d+(?:\.\d+)?)\s*",item)
+            check(pair and pair[1] not in fields,"Unsupported or duplicate damage field")
+            fields[pair[1]]=pair[2]
+        amount=single([k for k in fields if k.lower() in AMOUNTS],"damage field")
+        point=single([k for k in fields if k.lower() in POINTS],"position field")
+        extra=set(fields)-{amount,point}
+        check(not extra or (len(extra)==1 and next(iter(extra)).lower() in {"hit","confirmed"}),
+              "Unrecognized damage report fields")
+        return {"amount":amount,"point":point,"flag":next(iter(extra),None)}
+    check(len(args)==3 and all(re.fullmatch(DOTTED,a) for a in args[1:]),
+          "Expected damage and point arguments or an inline damage report")
+    names=[a.split(".")[-1].lower() for a in args[1:]]
+    amount=single([n for n,k in enumerate(names,1) if k in AMOUNTS],"damage argument")
+    point=single([n for n,k in enumerate(names,1) if k in POINTS],"position argument")
+    return {"amount":amount,"point":point}
+
+
+def discover(project):
+    clients, servers, events = maps(project)
+    sends = [s for path in servers for s in scan(path)]
+    options = []
+    for route, method, args, tag, path, line in sends:
+        if not route or method!="FireClient" or route[-1].lower() in {"damagetaken","damagereceived","incomingdamage"}:
+            continue
+        if route[-1].lower() in DAMAGE:
+            check(route in events, f"Missing declared RemoteEvent for {route}")
+            check(sum(s[0]==route for s in sends)==1,"Ambiguous damage senders")
+            schema=damage_schema(args)
+            options.append((route,None,schema,path,line))
+            continue
+        if tag is None and route[-1].lower() not in HITS - {"hit"}:
+            continue
+        if tag is not None and tag.lower() not in HITS:
+            continue
+        check(route in events, f"Missing declared RemoteEvent for {route}")
+        siblings = [s for s in sends if s[0]==route]
+        check(len(siblings)==1 or (tag and all(s[1]=="FireClient" and s[3] for s in siblings)),
+              "Mixed or dynamic sends on the confirmation channel")
+        indices = [i for i,arg in enumerate(args[1:],1)
+                   if re.fullmatch(DOTTED,arg) and arg.split(".")[-1].lower() in
+                   POINTS]
+        index = single(indices, "position argument")
+        check(tag or index==1, "Untagged event must put the confirmed point first")
+        check(all(re.fullmatch(DOTTED,a) or re.fullmatch(r"-?\d+(?:\.\d+)?|@\d+@",a)
+                  for a in args), "Unsupported payload expression")
+        options.append((route,tag,index,path,line))
+    route,tag,index,path,line = single(options,"confirmed hit sender")
+    output,client,listener,hook_line=target(clients,route)
+    print("Sender",path.relative_to(project.parent),"line",line)
+    if isinstance(index,dict):
+        print("Event", "/".join((RS,)+route), "damage binding",index)
+    else:
+        print("Event", "/".join((RS,)+route), "tag",repr(tag), "payload index",index)
+    if listener:
+        print("Existing listener",listener.relative_to(project.parent),"line",hook_line)
+    print("Client", "/".join(client), "->",output.relative_to(project.parent))
+    data = render(route,tag,index)
+    reviewed=[os.fsencode(project),read(project),os.fsencode(path),read(path),os.fsencode(output),data]
+    if listener:
+        reviewed.extend([os.fsencode(listener),read(listener)])
+    plan = digest(b"\0".join(reviewed))
+    return output, data, plan
+
+
+def render(route,tag,index):
+    names = ", ".join(json.dumps(n) for n in route)
+    guard = "" if not tag else 'if select(1, ...) ~= '+json.dumps(tag)+' then return end'
+    if isinstance(index,dict):
+        if isinstance(index["point"],str):
+            guard='local packet = ...\n\tif type(packet) ~= "table" then return end'
+            if index["flag"]:
+                guard+=f'\n\tif packet.{index["flag"]} ~= true then return end'
+            guard+=f'\n\tlocal amount = packet.{index["amount"]}'
+            point='packet.'+index["point"]
+        else:
+            guard=f'local amount = select({index["amount"]}, ...)'
+            point=f'select({index["point"]}, ...)'
+        guard+='\n\tif type(amount) ~= "number" or not (amount > 0 and amount < math.huge) then return end'
+    else:
+        point=f"select({index}, ...)"
+    key = json.dumps([route,tag,index])
+    return (MARK+key+"\n"+ADAPTER.replace("@@MODULE@@",LIGHT.rstrip("\n"))
+            .replace("@@EVENT@@",names).replace("@@POINT@@",point)
+            .replace("@@GUARD@@",guard)).encode("utf-8")
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def receipt(path,data):
+    # An old undo command must not remove a later copy with identical contents.
+    info = local(path).lstat()
+    identity = (info.st_dev, info.st_ino, info.st_mtime_ns)
+    return digest(os.fsencode(path)+b"\0"+str(identity).encode()+b"\0"+data)
+
+
+def command(action, *args):
+    def quote(value):
+        if os.name=="nt":
+            return "'"+str(value).replace("'","''")+"'"
+        return shlex.quote(str(value))
+    print("python -ISB",quote(Path(__file__).absolute()),action,*(quote(a) for a in args))
+
+
+def matches(file,data):
+    return local(file).is_file() and file.stat().st_nlink==1 and read(file)==data
+
+
+def main():
+    args = sys.argv[1:] or ["plan"]
+    action = args[0]
+    if action in ("-h","--help"):
+        print(__doc__)
+        return
+    if action=="example":
+        check(len(args)==1, "Run example from an empty working directory")
+        root = local(Path.cwd()/"PulseWindow")
+        root.mkdir(exist_ok=False)
+        for name, source in EXAMPLE.items():
+            file = local(root/name)
+            file.parent.mkdir(parents=True, exist_ok=True)
+            with file.open("xb") as f:
+                f.write(source.encode("utf-8"))
+        print("Created the practice project in", root)
+        command("plan",root)
+        return
+    if action=="undo":
+        check(len(args)==3,"Use the exact undo command from install or verify")
+        output = local(Path(args[1]).absolute())
+        check(output.name==FILE,"Unexpected target")
+        if not output.exists():
+            print("Already absent")
+            return
+        check(output.is_file(),"Not a regular file")
+        data = read(output)
+        check(receipt(output,data)==args[2] and data.startswith(MARK.encode()),"Edited or unowned file preserved")
+        cfg = json.loads(data.split(b"\n",1)[0][len(MARK):])
+        check(matches(output,render(*cfg)) and receipt(output,data)==args[2],"Modified file preserved")
+        output.unlink()
+        print("Removed",output)
+        return
+    check(action in ("plan","install","verify") and len(args)<=(3 if action=="install" else 2),__doc__)
+    project = project_at(args[1] if len(args)>1 else ".")
+    output,data,plan = discover(project)
+    if len(args)==3:
+        check(args[2]==plan,"Reviewed inputs changed. Run plan again")
+    if action=="install":
+        check(len(args)==3,"Run plan first and use its printed install command")
+    if output.exists():
+        check(matches(output,data), "Different or modified client preserved")
+        print("Verified, unchanged")
+    elif action=="plan":
+        print("Read-only plan. Check the sender and payload before installing.")
+        command("install",project,plan)
+        return
+    else:
+        check(action=="install","Not installed")
+        with local(output).open("xb") as f:
+            created = os.fstat(f.fileno())
+            f.write(data)
+        def unchanged():
+            return matches(output,data) and os.path.samestat(created,local(output).lstat())
+        try:
+            check(discover(project)==(output,data,plan) and unchanged(),"Mapping or output changed")
+        except BaseException:
+            if unchanged():
+                output.unlink()
+            raise
+        print("Installed and source-verified one LocalScript")
+    command("verify",project)
+    command("undo",output,receipt(output,data))
+    print("Source verified. Play checks at full power")
+    print("1. Miss with a point. Expect no new burst.")
+    print("2. Hit on screen. Look for lines and a 150 ms marker hold.")
+    print("3. Enable reduced motion and hit again. Expect four marks and no hold.")
+
+
+# Original Light source and client adapter below. No external assets.
+LIGHT = r'''-- Hitstop Light | client-only, no engine clock or camera changes.
+-- Keep one fx = Hitstop.new(fullscreenFrame) per overlay.
+-- On confirmed contact: fx:Hit(Vector2.new(.5, .46), 1, reducedMotion)
+-- Each render: local visualDt = fx:Step(dt). Destroy on teardown with fx:Destroy().
+local Hitstop = {}
+Hitstop.__index = Hitstop
+local sin, cos, pi = math.sin, math.cos, math.pi
+local ink, white, yellow = "070B19", "FFF9E6", "FFDF32"
+
+function Hitstop.timing(power, reduced)
+	power = math.clamp(power, 0, 1)
+	if power == 0 then return 0, 0 end
+	if reduced then return 0, 0.22 end
+	local hold = 0.04 + 0.11 * power
+	return hold, hold + 0.17 + 0.16 * power
+end
+
+-- A painter owns its slots. Do not edit the individual Ink frames from outside.
+-- draw(centerX,centerY,width,height,degrees,hex,opacity?,radius?,outline?)
+function Hitstop.painter(parent, name)
+	local root = Instance.new("Frame")
+	root.Name = name or "Hitstop"
+	root.BackgroundTransparency = 1
+	root.Size = UDim2.fromScale(1, 1)
+	root.Parent = parent
+	local pool, colors = {}, {}
+	local n, previous = 0, 0
+	local function draw(x, y, w, h, angle, hex, alpha, radius, stroke)
+		if alpha and alpha <= 0 then return end
+		n += 1
+		local slot = pool[n]
+		if not slot then
+			local f = Instance.new("Frame")
+			f.Name = "Ink"
+			f.AnchorPoint = Vector2.new(.5, .5)
+			f.BorderSizePixel = 0
+			f.ZIndex = n
+			f.Parent = root
+			slot = {frame = f}
+			pool[n] = slot
+		end
+		local f = slot.frame
+		if slot.x ~= x or slot.y ~= y then
+			f.Position = UDim2.fromOffset(x,y)
+			slot.x,slot.y = x,y
+		end
+		w,h = math.max(w,1),math.max(h,1)
+		if slot.w ~= w or slot.h ~= h then
+			f.Size = UDim2.fromOffset(w,h)
+			slot.w,slot.h = w,h
+		end
+		if slot.angle ~= angle then
+			f.Rotation = angle
+			slot.angle = angle
+		end
+		local color = colors[hex]
+		if not color then
+			color = Color3.fromHex(hex)
+			colors[hex] = color
+		end
+		if slot.hex ~= hex then
+			f.BackgroundColor3 = color
+			slot.hex = hex
+		end
+		local fade = 1 - (alpha or 1)
+		local fill = if stroke then 1 else fade
+		if slot.fill ~= fill then
+			f.BackgroundTransparency = fill
+			slot.fill = fill
+		end
+		if radius and not slot.corner then
+			slot.corner = Instance.new("UICorner")
+			slot.corner.Parent = f
+		end
+		if slot.corner and slot.radius ~= (radius or 0) then
+			slot.radius = radius or 0
+			slot.corner.CornerRadius = UDim.new(0,slot.radius)
+		end
+		if stroke and not slot.edge then
+			slot.edge = Instance.new("UIStroke")
+			slot.edge.Parent = f
+		end
+		if slot.edge then
+			local edge = slot.edge
+			if slot.enabled ~= (stroke ~= nil) then
+				slot.enabled = stroke ~= nil
+				edge.Enabled = slot.enabled
+			end
+			if stroke then
+				if slot.edgeHex ~= hex then
+					edge.Color = color
+					slot.edgeHex = hex
+				end
+				if slot.thickness ~= stroke then
+					edge.Thickness = stroke
+					slot.thickness = stroke
+				end
+				if slot.fade ~= fade then
+					edge.Transparency = fade
+					slot.fade = fade
+				end
+			end
+		end
+		if n > previous then f.Visible = true end
+	end
+	local function finish()
+		for i = n+1,previous do pool[i].frame.Visible = false end
+		previous,n = n,0
+	end
+	return draw,finish,root
+end
+
+-- Compute directions and relative dimensions once. No table or closure per draw.
+local rays, cuts, chips = {}, {}, {}
+local layers = {ink, yellow, white}
+local scales = {1.12, 1, .74}
+for i = 0,10 do
+	local r = i*2*pi/11 - 1.18 + .17*sin(i*4)
+	local length = 132 + 64*cos(i*2.78) + (if i == 0 or i == 6 then 78 else 0)
+	rays[i+1] = {dx=cos(r),dy=sin(r),deg=math.deg(r),length=length}
+end
+for i = 0,20 do
+	-- Twelve primary strokes, six paired whites and three gold-adjacent cuts.
+	local base = if i < 12 then i elseif i<18 then (i-12)*2 else 1+(i-18)*4
+	local r = (base + .09*sin(base*27))*pi/6
+	if i >= 12 then r += .045 + .1*(.5+.5*cos(i*13)) end
+	cuts[i+1] = {
+		dx=cos(r),dy=sin(r),deg=math.deg(r),bias=.15*sin(i*93),
+		width=if i>=12 then 2 else 8+5*cos(i*7),
+		color=if i>=12 then white elseif i%3==0 then yellow else ink,
+	}
+end
+for j = 0,7 do
+	local i = math.floor(j*26/8)
+	local r = i*pi/13+.07*cos(i*25)
+	chips[j+1] = {
+		dx=cos(r),dy=sin(r),deg=math.deg(r)+38,offset=155+65*sin(i*31),
+		speed=220+90*cos(i*8),size=8+4*cos(i*13),color=if j%2==0 then yellow else white,
+	}
+end
+local function ring(draw,x,y,diameter,line,color,alpha)
+	draw(x,y,diameter,diameter,0,color,alpha,diameter/2,line)
+end
+
+function Hitstop.paint(draw, width, height, u, v, power, reduced, age)
+	local hold, duration = Hitstop.timing(power, reduced)
+	if age >= duration or age < 0 then return end
+	local x, y = u * width, v * height
+	local s = math.min(width / 1100, height / 720)
+	if s<=0 then return end
+	local t = math.clamp((age - hold) / (duration - hold), 0, 1)
+	local a = (1 - t)^1.6
+	if reduced then
+		for i = 0, 3 do
+			local r = pi * (.25 + .5 * i)
+			draw(x + cos(r)*39*s, y + sin(r)*39*s, 23*s, 5*s, math.deg(r), white, a*(.45+.4*power))
+		end
+		return
+	end
+	local k = .52 + .48*power
+	local unit = k*s
+	-- Slots 2–4 are always the rings, regardless of how many cuts reach the edge.
+	draw(width/2,height/2,width,height,0,ink,.22*power*a)
+	ring(draw,x,y,(262+405*t)*unit,8*unit,ink,.94*a)
+	ring(draw,x,y,(252+405*t)*unit,4*unit,white,.96*a)
+	ring(draw,x,y,(321+525*t)*unit,2*unit,yellow,.8*a)
+	local count = if power >= .78 then 21 elseif power >= .32 then 18 else 12
+	for i=1,count do
+		local cut=cuts[i]
+		local dx,dy=cut.dx,cut.dy
+		local edge=math.min(
+			(if dx>=0 then width-x else x)/math.max(.001,math.abs(dx)),
+			(if dy>=0 then height-y else y)/math.max(.001,math.abs(dy)))
+		local tip=math.min(edge*.94,math.max(130*s,edge*(.82-.37*power+cut.bias)))
+		-- Keep slot order constant during release. End just beyond the viewport.
+		local length=edge-tip+24*s
+		local shift=math.min(t*255*s,length*.98)
+		local d=tip+(length+shift)*.5
+		draw(x+dx*d,y+dy*d,length-shift,cut.width*unit,cut.deg,cut.color,.96*a)
+	end
+	for _,chip in ipairs(chips) do
+		local d=(chip.offset+t*chip.speed)*unit
+		local size=chip.size*unit
+		draw(x+chip.dx*d,y+chip.dy*d,size*1.7,size,chip.deg+155*t,chip.color,a)
+	end
+	-- Keep the original long tips. Short facets that sit inside the diamond
+	-- merge into it. Only the three longest arms need a third width.
+	local burst=unit*(1+.45*t)
+	for layer,color in ipairs(layers) do
+		local f=burst*scales[layer]
+		for _,ray in ipairs(rays) do
+			local length=ray.length*f
+			if ray.length>80 then
+				local d=length*.5
+				draw(x+ray.dx*d,y+ray.dy*d,length,8*f,ray.deg,color,a)
+				if ray.length>120 then
+					d=length*.31
+					draw(x+ray.dx*d,y+ray.dy*d,length*.62,24.95*f,ray.deg,color,a)
+				end
+				if ray.length>180 then
+					d=length*.215
+					draw(x+ray.dx*d,y+ray.dy*d,length*.43,42.8*f,ray.deg,color,a)
+				end
+			end
+		end
+		draw(x,y,107*f,107*f,33,color,a)
+	end
+end
+
+
+function Hitstop.new(parent)
+	local draw, finish, root = Hitstop.painter(parent)
+	return setmetatable({draw=draw,finish=finish,root=root,age=0,hold=0,duration=0}, Hitstop)
+end
+
+function Hitstop:Hit(point, strength, reduced)
+	if self.dead then return 0 end
+	self.u, self.v = math.clamp(point.X,0,1), math.clamp(point.Y,0,1)
+	self.power, self.reduced, self.age = math.clamp(strength or 1,0,1), reduced == true, 0
+	self.hold, self.duration = Hitstop.timing(self.power,self.reduced)
+	self.paintedSize = nil
+	self:Step(0)
+	return self.hold
+end
+
+function Hitstop:Step(dt)
+	dt = math.max(0,dt)
+	if self.dead then return dt end
+	local frozen = math.clamp(self.hold-self.age, 0, dt)
+	self.age += dt
+	if self.age < self.duration then
+		local size = self.root.AbsoluteSize
+		if self.age <= self.hold and self.paintedSize == size then return dt-frozen end
+		self.paintedSize = size
+		if size.X > 0 and size.Y > 0 then
+			Hitstop.paint(self.draw,size.X,size.Y,self.u,self.v,self.power,self.reduced,self.age)
+		end
+	end
+	if self.active or self.age < self.duration then self.finish() end
+	self.active = self.age < self.duration
+	return dt-frozen
+end
+
+function Hitstop:Destroy()
+	if not self.dead then
+		self.dead = true
+		self.root:Destroy()
+		self.draw, self.finish, self.root = nil, nil, nil
+	end
+end
+return Hitstop
+'''
+ADAPTER = r'''-- Generated client-only listener. The module below is bundled to keep this a single reversible edit.
+local Hitstop = (function()
+@@MODULE@@
+end)()
+
+local player = game:GetService("Players").LocalPlayer
+local run = game:GetService("RunService")
+local service = game:GetService("GuiService")
+local remote = game:GetService("ReplicatedStorage")
+for _, name in ipairs({@@EVENT@@}) do
+	remote = remote:WaitForChild(name, 15)
+	if not remote then warn("Hitstop Light cannot find the configured event") return end
+end
+if not remote:IsA("RemoteEvent") then return end
+local playerGui = player:WaitForChild("PlayerGui")
+local key = "A2HitstopLight"
+if playerGui:FindFirstChild(key) then return end
+local gui = Instance.new("ScreenGui")
+gui.Name = key
+gui.IgnoreGuiInset = true
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 5
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = playerGui
+local layer = Instance.new("Frame")
+layer.Name = "Contact"
+layer.BackgroundTransparency = 1
+layer.Size = UDim2.fromScale(1,1)
+layer.Parent = gui
+local fx = Hitstop.new(layer)
+
+-- The impact diamond stays locked to the hit during the hold, then spins out.
+-- Only this local animation consumes Step's unfrozen time.
+local diamond = Instance.new("Frame")
+diamond.Name = "Recoil"
+diamond.AnchorPoint = Vector2.new(.5,.5)
+diamond.BackgroundTransparency = 1
+diamond.Visible = false
+diamond.ZIndex = 2
+diamond.Parent = layer
+local outline = Instance.new("UIStroke")
+outline.Color = Color3.fromHex("FFDF32")
+outline.Parent = diamond
+local clock, remaining, strength, reduced
+local render, listener, removed, closed
+local function stop()
+	if render then render:Disconnect() render=nil end
+	diamond.Visible = false
+end
+local function recoil()
+	if reduced or clock >= .28 then diamond.Visible=false return end
+	local t = clock/.28
+	local size = math.min(layer.AbsoluteSize.X,layer.AbsoluteSize.Y)
+	local side = (0.17 + .15*t) * size * (.52+.48*strength)
+	diamond.Size = UDim2.fromOffset(side,side)
+	diamond.Rotation = 33 + t*32
+	outline.Thickness = math.max(1,size/280)
+	outline.Transparency = 1 - strength*(1-t)^2
+	diamond.Visible = true
+end
+local function tickHit(dt)
+	remaining -= dt
+	clock += fx:Step(dt)
+	if remaining <= 0 then
+		fx:Hit(Vector2.new(.5,.5),0,false)
+		stop()
+	else
+		recoil()
+	end
+end
+local function project(p)
+	if typeof(p)=="Vector3" then
+		local camera=workspace.CurrentCamera
+		if not camera then return end
+		local screen,onScreen=camera:WorldToViewportPoint(p)
+		local viewport=camera.ViewportSize
+		if not onScreen or screen.Z<=0 or viewport.X<=0 or viewport.Y<=0 then return end
+		p=Vector2.new(screen.X/viewport.X, screen.Y/viewport.Y)
+	end
+	if typeof(p)=="Vector2" and p.X>=0 and p.X<=1 and p.Y>=0 and p.Y<=1 then return p end
+end
+local function onContact(...)
+	@@GUARD@@
+	local point = project(@@POINT@@)
+	if not point then return end
+	local p = player:GetAttribute("HitstopPower")
+	strength = if type(p)=="number" and p==p then math.clamp(p,0,1) else 1
+	local ok, preference = pcall(function() return service.ReducedMotionEnabled end)
+	reduced = player:GetAttribute("HitstopReducedMotion")==true or (ok and preference==true)
+	clock = 0
+	local _,duration = Hitstop.timing(strength,reduced)
+	remaining = duration
+	fx:Hit(point,strength,reduced)
+	if strength==0 then stop() return end
+	diamond.Position = UDim2.fromScale(point.X,point.Y)
+	recoil()
+	if not render then render=run.RenderStepped:Connect(tickHit) end
+end
+local function cleanup()
+	if listener then listener:Disconnect() listener=nil end
+	if render then render:Disconnect() render=nil end
+	if removed then removed:Disconnect() removed=nil end
+	if closed then closed:Disconnect() closed=nil end
+	fx:Destroy()
+end
+listener = remote.OnClientEvent:Connect(onContact)
+closed = gui.Destroying:Connect(cleanup)
+removed = script.Destroying:Connect(function()
+	cleanup()
+	gui:Destroy()
+end)
+'''
+
+# Standalone practice project. Only the explicit example command writes it.
+EXAMPLE = {
+'front/health flashes/Readout.client.luau': r'''-- A small practice HUD. This script also works before installing the effect.
+local ui = game:GetService("Players").LocalPlayer
+local receipt = game:GetService("ReplicatedStorage"):WaitForChild("Feedback"):WaitForChild("DamageDealt")
+local hud = Instance.new("ScreenGui")
+hud.Name = "Practice"
+hud.ResetOnSpawn = false
+hud.DisplayOrder = 10
+hud.Parent = ui:WaitForChild("PlayerGui")
+
+local function row(className, name, y, text)
+    local item = Instance.new(className)
+    item.Name = name
+    item.AnchorPoint = Vector2.new(.5,0)
+    item.Position = UDim2.new(.5,0,0,y)
+    item.Size = UDim2.new(.94,0,0,32)
+    item.BackgroundColor3 = Color3.fromHex("0C1935")
+    item.TextColor3 = Color3.fromHex("FFF9E6")
+    item.Text = text
+    item.Font = Enum.Font.GothamBold
+    item.TextSize = 14
+    local limit = Instance.new("UISizeConstraint")
+    limit.MaxSize = Vector2.new(350,32)
+    limit.Parent = item
+    item.Parent = hud
+    return item
+end
+
+local readout = row("TextLabel","Result",6,"Tap the plate. Blue misses. Yellow hits.")
+local toggle = row("TextButton","Reduce",40,"")
+local function sync()
+    toggle.Text = if ui:GetAttribute("HitstopReducedMotion") then "Force reduced motion   /   ON" else "Force reduced motion   /   OFF"
+    toggle.TextColor3 = Color3.fromHex("88CCFF")
+end
+toggle.Activated:Connect(function()
+    ui:SetAttribute("HitstopReducedMotion",not ui:GetAttribute("HitstopReducedMotion"))
+    sync()
+end)
+sync()
+receipt.OnClientEvent:Connect(function(packet)
+    ui:SetAttribute("LastDamage",packet.amount)
+    ui:SetAttribute("Reports",(ui:GetAttribute("Reports") or 0) + 1)
+    local landed = packet.hit == true and type(packet.amount) == "number" and packet.amount > 0 and packet.amount < math.huge
+    readout.Text = if landed then "HIT   /   "..packet.amount.." damage" else "MISS   /   0 damage"
+    readout.TextColor3 = Color3.fromHex(if landed then "FFDF32" else "88CCFF")
+end)
+''',
+'range.project.json': r'''{
+  "name": "Pulse Window",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "Deck": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Neutral": true,
+          "Duration": 0,
+          "Size": [
+            5,
+            1,
+            5
+          ]
+        }
+      },
+      "Stage": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            50,
+            1,
+            50
+          ],
+          "CFrame": [
+            0,
+            -1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "Target": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            7,
+            7,
+            1
+          ],
+          "CFrame": [
+            4,
+            3,
+            -10,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "Tap": {
+          "$className": "ClickDetector",
+          "$properties": {
+            "MaxActivationDistance": 40
+          }
+        }
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$properties": {
+        "LoadCharacterAppearance": false
+      },
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Damage Numbers": {
+          "$path": "front/health flashes"
+        },
+        "Startup": {
+          "$path": "system/controls"
+        }
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Rules": {
+        "$path": "systems/rules"
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Feedback": {
+        "$className": "Folder",
+        "DamageDealt": {
+          "$className": "RemoteEvent"
+        },
+        "DamageTaken": {
+          "$className": "RemoteEvent"
+        }
+      }
+    }
+  }
+}
+''',
+'system/controls/Incoming.client.luau': r'''-- Incoming damage has a different audience. Leave this listener alone.
+local storage = game:GetService("ReplicatedStorage")
+local other = storage:WaitForChild("Feedback"):WaitForChild("DamageTaken")
+other.OnClientEvent:Connect(function(amount)
+    game:GetService("Players").LocalPlayer:SetAttribute("Taken",amount)
+end)
+''',
+'systems/rules/Score.server.luau': r'''-- Existing damage calculation. A click outside the window still returns a position.
+local storage = game:GetService("ReplicatedStorage")
+local bus = storage:WaitForChild("Feedback")
+local dealt = bus.DamageDealt
+local pad = workspace.Target
+local hp = 100
+game:GetService("RunService").Heartbeat:Connect(function()
+    pad.Color = Color3.fromHex(if time()%2 < .8 then "FFDF32" else "243B73")
+end)
+pad.Tap.MouseClick:Connect(function(player)
+    if hp == 0 then hp = 100 end
+    local hit = time()%2 < .8
+    local amount = if hit then math.min(hp, 7) else 0
+    hp -= amount
+    player:SetAttribute("Remaining",hp)
+    dealt:FireClient(player, {
+        amount = amount,
+        hit = hit,
+        position = pad.Position,
+    })
+end)
+''',
+}
+
+if __name__=="__main__":
+    try:
+        main()
+    except (ValueError,OSError,KeyError,TypeError,AttributeError) as error:
+        sys.exit("Stopped: "+str(error))

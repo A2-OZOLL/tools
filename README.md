@@ -4,6 +4,16 @@
 
 Give your coding assistant this repository and one sentence. No account with us, API key or form. The guides work locally in Codex and Claude Code. Your assistant must have access to your project and may use its usual credits.
 
+### “Add a tiny pause when my hit lands.”
+
+[Hitstop Light](hitstop-light/README.md) holds a diamond at the contact point for 150 ms at full strength. Movement and damage continue. A miss adds nothing. Reduced motion shows four short marks.
+
+With your Rojo project open, paste this into your coding assistant.
+
+> Add Hitstop Light from https://github.com/A2-OZOLL/tools/blob/main/hitstop-light/Hitstop.txt to my Rojo project on confirmed hits only, verify the one new LocalScript and give me the undo command.
+
+Already have this repository locally? Use [Hitstop.txt](hitstop-light/Hitstop.txt) directly. If the assistant can't trace a confirmed hit to the hitter or find one safe client folder, it should leave the project alone.
+
 ### “My other chat fixed something. Where did it go?”
 
 [Find My Edit](codex/find-my-edit/skills/find-my-edit/SKILL.md) compares linked Git worktrees, even without a filename. It checks the change against your staged and unstaged work. Ask for a recovery copy to get a merged file outside the repository. Overlapping edits require review. The tool never replaces your file.
@@ -105,6 +115,7 @@ python -I -B codex/find-my-edit/skills/find-my-edit/test_find.py
 python -I -B tests/test_plugin.py
 python -I -B tests/test_auto.py
 python -I -B tests/test_locate.py
+python -I -B tests/test_hitstop.py
 ```
 
 Keep personal recordings and analytics exports local. Only share data you intend your assistant to process.

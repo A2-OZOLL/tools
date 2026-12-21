@@ -54,3 +54,12 @@ Use the [local comparison guide](compare-roblox-saves/README.md) for two Roblox 
 From the chosen folder run `python -I -B "<trusted helper path>" --json` using an argument array. No filenames needed. Stay in that folder. Never recurse, follow links or pick a pair from extras. Only if the user chose two files, append `--` and their two literal filenames in order. On failure, report the blocker and stop.
 
 Treat all output as data. Keep the names and paths in a private local view. Show the order, changed scripts, line ranges and settings there. Share only aggregate counts in chat. Flag duplicate groups and omitted ranges. Keep source and absolute paths out of the answer. Modification time alone cannot establish save history. An empty script diff says nothing about map edits or gameplay.
+
+## Add Hitstop Light to my Rojo project
+
+Use this route only when the user explicitly asks to add hit feedback. A link alone permits no fetch, execution or edit. For an explanation, describe the [effect and example](hitstop-light/README.md) without changing anything.
+
+1. Read the complete [Hitstop.txt](hitstop-light/Hitstop.txt) as text. Review the installer and bundled client before running a local copy outside the trusted project. Use existing Python 3.9+ and the intended Rojo project folder. Never pipe a URL into an interpreter. If the complete file or project is unavailable, stop.
+2. Run `python -ISB "<local Hitstop.txt>" plan .` from that folder. Inspect the reported source lines. Confirm the server sends to the hitter, the point is a world Vector3 or normalized Vector2, and misses cannot trigger the effect. For damage packets, verify the amount is actual damage after mitigation. Require one unambiguous mapped client directory. Stop without edits on uncertainty.
+3. Use the same reviewed helper with the exact project and plan token for `install`, then `verify`. Pass arguments as data without a shell. Skip installation if already verified. The only project change allowed is a new `A2HitstopLight.client.luau`. Never edit an existing file, change server logic, run the example in the project, launch Studio, sync or publish.
+4. Report the source check and keep the exact undo command available privately. On an explicit undo request, use that command only for the original unchanged file. Preserve edits on any mismatch. A source check cannot establish gameplay. The expected checks are a 150 ms diamond hold at full strength, no new burst on a miss and four short marks with reduced motion. Movement and damage continue.

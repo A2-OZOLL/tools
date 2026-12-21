@@ -1,0 +1,111 @@
+{
+  "name": "Pulse Window",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "Deck": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Neutral": true,
+          "Duration": 0,
+          "Size": [
+            5,
+            1,
+            5
+          ]
+        }
+      },
+      "Stage": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            50,
+            1,
+            50
+          ],
+          "CFrame": [
+            0,
+            -1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "Target": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            7,
+            7,
+            1
+          ],
+          "CFrame": [
+            4,
+            3,
+            -10,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "Tap": {
+          "$className": "ClickDetector",
+          "$properties": {
+            "MaxActivationDistance": 40
+          }
+        }
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$properties": {
+        "LoadCharacterAppearance": false
+      },
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Damage Numbers": {
+          "$path": "front/health flashes"
+        },
+        "Startup": {
+          "$path": "system/controls"
+        }
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Rules": {
+        "$path": "systems/rules"
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Feedback": {
+        "$className": "Folder",
+        "DamageDealt": {
+          "$className": "RemoteEvent"
+        },
+        "DamageTaken": {
+          "$className": "RemoteEvent"
+        }
+      }
+    }
+  }
+}
