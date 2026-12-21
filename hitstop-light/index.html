@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0c0e">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'sha256-260bAtZRo6swcNRA25/Z/b8sexDMhbyUUkZfmi1zv9Y='; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'sha256-260bAtZRo6swcNRA25/Z/b8sexDMhbyUUkZfmi1zv9Y=' 'sha256-tJlMx43gKh1AUJ1nGp6TFK8bHAaFNdmqICOhLfllfMc='; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Hitstop Light for Roblox · A2-OZOLL</title>
 <meta name="description" content="Try a 150 ms hit marker with unchanged damage, a miss and reduced motion. Add one reversible client script to a supported Roblox Rojo project.">
 <link rel="canonical" href="https://a2-ozoll.github.io/tools/hitstop-light/">
@@ -109,11 +109,92 @@ pre{padding:14px;max-height:46vh;overflow:auto;white-space:pre-wrap;overflow-wra
  .links{gap:17px}
 }
 @media(forced-colors:active){#reduce{appearance:auto}#reduce:before{display:none}button{border:1px solid ButtonText}}
+#try-hp-loss{display:inline-flex;align-items:center;color:#ffdf65;margin:-10px 0 12px}
+#hp-loss:not(:target),#hp-loss:target~#try-hp-loss{display:none}
+#hp-loss{scroll-margin-top:90px;outline:none;margin:0 0 30px;padding-bottom:12px;border-bottom:1px solid #ffffff28;font-variant-numeric:tabular-nums}
+#hp-loss .eyebrow{font-size:14px;color:#b9c1cf;margin-bottom:4px}
+#hp-loss h2{font-size:clamp(24px,6vw,34px)}
+#hp-cases{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:18px 0 12px}
+#hp-cases[hidden]+#hp-result{margin-top:12px}
+#hp-cases label{position:relative;display:block;min-width:0;padding:0}
+#hp-cases input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+#hp-cases span{max-width:none;display:grid;place-items:center;min-height:44px;border-radius:9px;border:1px solid #ffffff38;background:#ffffff06;color:#dcdde3;font-weight:550}
+#hp-cases input:checked+span{color:#ffea8b;background:#ffdf3212;border-color:#ffdf65}
+#hp-cases input:focus-visible+span{outline:2px solid white;outline-offset:2px}
+#hp-result{padding:18px 20px;border:1px solid #395581;border-radius:14px;background:linear-gradient(125deg,#1b345a,#10203b)}
+#hp-result p{display:flex;justify-content:space-between;color:#e7efff;gap:8px}
+#hp-values{display:grid;grid-template-columns:repeat(3,1fr);margin-top:14px;gap:7%;text-align:center}
+#hp-values div{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;font-size:15px;color:#d1e3fc}
+#hp-values strong{font-size:clamp(36px,8vw,54px);line-height:1.1;letter-spacing:-.04em;color:#fff}
+#hp-values div:last-child,#hp-values div:last-child strong{color:#ffdf43}
+#hp-values .units{display:grid;width:100%;grid-template-columns:repeat(8,1fr);gap:3px;margin:4px 0 2px}
+.units i{height:8px;background:currentColor;border-radius:2px}
+.units .empty{opacity:.17}
+#hp-explain{margin-top:12px;color:#e0e1e6}
+#hp-note,#hp-status{margin-top:6px;font-size:15px}
+#hp-status:empty{display:none}
+#hp-test{display:grid;grid-template-columns:1fr 1fr;align-items:start;margin-top:15px;scroll-margin-top:12px}
+#copy-hp-test{grid-area:1/1;z-index:1}
+#hp-prompt{grid-area:1/1/2/-1;min-width:0;border:none}
+#copy-hp-test:not([hidden])+#hp-prompt summary{margin-left:calc(50% + 20px)}
+#hp-prompt summary{width:fit-content;min-height:46px}
+#hp-demo-link{display:inline-flex;align-items:center;margin-top:6px}
+#hp-static{margin:12px 0;font-size:15px}
+@media(max-width:600px){
+ #hp-cases{grid-template-columns:repeat(2,1fr);margin:13px 0 10px}
+ #hp-result{padding:13px 12px;font-size:15px}
+ #hp-values{margin-top:10px;gap:5%}
+ #hp-values div{font-size:14px}
+ #hp-values .units{gap:2px}
+ #hp-explain{font-size:15px;margin-top:10px}
+ #hp-note,#hp-status{font-size:14px}
+ #hp-test{margin-top:12px}
+}
+@media(max-width:359px){
+ #try-hp-loss,#hp-loss .eyebrow,#hp-values div,#hp-note{font-size:13px}
+ #hp-explain{font-size:14px}
+}
+@media(forced-colors:active){#hp-cases input:checked+span{outline:2px solid Highlight;outline-offset:-4px}}
 </style>
 </head>
 <body>
 <main id="demo">
 <nav aria-label="Tools"><img src="../assets/name.svg" width="112" alt="A2-OZOLL"><a id="back" href="../">← All five tools</a></nav>
+<section id="hp-loss" tabindex="-1" aria-labelledby="hp-title">
+<p class="eyebrow">Hitstop Light · Offline example</p>
+<h2 id="hp-title">How much HP was lost?</h2>
+<div id="hp-cases" role="radiogroup" aria-label="Target and shield" hidden>
+<label><input type="radio" name="hp-case" value="finish" checked><span>Finishing hit</span></label>
+<label><input type="radio" name="hp-case" value="normal"><span>Normal hit</span></label>
+<label><input type="radio" name="hp-case" value="none"><span>No shield</span></label>
+<label><input type="radio" name="hp-case" value="block"><span>Full block</span></label>
+</div>
+<div id="hp-result" role="status" aria-atomic="true">
+<p><b>HP <span id="hp-before">2</span> → <span id="hp-after">0</span></b><span id="hp-shield">50% shield</span></p>
+<div id="hp-values">
+<div>Raw hit<strong id="hp-raw">8</strong></div>
+<div>After shield<strong id="hp-through">4</strong></div>
+<div>HP lost<strong id="hp-lost">2</strong></div>
+</div>
+</div>
+<p id="hp-explain">The shield lets 4 through. The target had just 2 HP left, so it loses 2.</p>
+<p id="hp-note">Some games show raw damage on purpose. Here, the popup never changes HP.</p>
+<p id="hp-static">Start at 20 HP instead. A 50% shield leaves 16 HP, no shield leaves 12 HP and a full block leaves all 20 HP.</p>
+<div id="hp-test">
+<button id="copy-hp-test" type="button" hidden>Copy test</button>
+<details id="hp-prompt" open><summary>Read test</summary>
+<pre id="hp-request" tabindex="0">Reproduce this fictional Roblox damage test offline in memory using an existing local runtime. No file edits, installs, network, Studio, accounts or game execution. If you cannot safely run it, report UNVERIFIED and why.
+
+Use raw damage 8. Test (starting HP, shield) pairs (20, 50%), (2, 50%), (20, 0%) and (20, 100%). With shield as a fraction, compute through = floor(8 * (1 - shield)), final HP = max(0, starting HP - through), lost = starting HP - final HP.
+
+Run each case three times from the same start. Change only the popup amount between raw, through and lost. Assert final HP stays identical. Check (final HP, through, lost) against (16,4,4), (0,4,2), (12,8,8), (20,0,0) in order.
+
+Report observed HP before and after, all three amounts and any failed checks. Explain why the finishing hit differs. Raw damage can be intentional. This example cannot verify live gameplay.</pre>
+</details>
+</div>
+<p id="hp-status" role="status">Paste into Codex or Claude Code.</p>
+<a href="#demo" id="hp-demo-link">← Back to HIT and MISS</a>
+</section>
 <header><h1>Hitstop Light</h1><button id="copy" type="button" hidden>Copy prompt</button></header>
 <p id="copy-note" role="status"></p>
 <p class="intro">On a confirmed Roblox hit, the diamond holds for <b>150 ms</b>. Movement and damage keep going.</p>
@@ -131,6 +212,7 @@ pre{padding:14px;max-height:46vh;overflow:auto;white-space:pre-wrap;overflow-wra
 <p id="system" hidden>Reduced motion is on in your system settings.</p>
 </section>
 <p id="fallback">Enable JavaScript for the browser demo. In the example, one hit deals 7 damage either way. A miss deals 0 and adds no burst. Reduced motion shows four fading marks.</p>
+<a href="#hp-loss" id="try-hp-loss">Try a finishing hit · 8 damage, 2 HP lost →</a>
 <section class="use" aria-labelledby="install">
 <h2 id="install">Add it to your game</h2>
 <p>Give the prompt to a coding agent with your Rojo project open. It checks who gets the hit confirmation before adding one client script, then gives you a way to undo it.</p>
@@ -399,6 +481,74 @@ window.addEventListener('pagehide',()=>{cancelAnimationFrame(frame);motionStart=
 byId('practice').hidden=false;
 byId('fallback').hidden=true;
 preference();
+})();</script>
+<script>(() => {
+  'use strict';
+  const el=id=>document.getElementById(id);
+  const cases={finish:[2,.5],normal:[20,.5],none:[20,0],block:[20,1]};
+  const options=el('hp-cases');
+  const raw=8;
+  function showAmount(id,value){
+    const number=el(id);
+    number.textContent=value;
+    let units=number.nextElementSibling;
+    if(!units){
+      units=document.createElement('span');
+      units.className='units';
+      units.setAttribute('aria-hidden','true');
+      for(let i=0;i<raw;i++)units.appendChild(document.createElement('i'));
+      number.after(units);
+    }
+    for(let i=0;i<raw;i++)units.children[i].classList.toggle('empty',i>=value);
+  }
+  function showHit(){
+    const [before,shield]=cases[options.querySelector(':checked').value];
+    const through=Math.floor(raw*(1-shield));
+    const after=Math.max(0,before-through);
+    const lost=before-after;
+    el('hp-before').textContent=before;
+    el('hp-after').textContent=after;
+    el('hp-shield').textContent=shield*100+'% shield';
+    showAmount('hp-raw',raw);
+    showAmount('hp-through',through);
+    showAmount('hp-lost',lost);
+    el('hp-explain').textContent=lost<through?
+      'The shield lets 4 through. The target had just 2 HP left, so it loses 2.':
+      !through?'The shield blocks all 8. A popup for HP lost would show 0.':
+      !shield?'All 8 get through. The target has enough HP to lose all 8.':
+      'The shield lets 4 through. With 20 HP to start, the target loses all 4.';
+  }
+  options.onchange=showHit;
+  options.hidden=false;
+  el('hp-static').hidden=true;
+  showHit();
+  window.addEventListener('pageshow',showHit);
+
+  const button=el('copy-hp-test'),request=el('hp-request'),status=el('hp-status');
+  el('hp-prompt').open=false;
+  button.hidden=false;
+  let attempt=0;
+  button.onclick=async()=>{
+    const ticket=++attempt;
+    try{
+      await navigator.clipboard.writeText(request.textContent);
+      if(ticket!==attempt)return;
+      button.textContent='Test copied';
+      status.textContent='Copied. Paste into Codex or Claude Code.';
+      setTimeout(()=>{if(ticket===attempt)button.textContent='Copy test'},2200);
+    }catch{
+      if(ticket!==attempt)return;
+      button.textContent='Copy test';
+      el('hp-prompt').open=true;
+      status.textContent='Use Copy on the selected test.';
+      request.focus({preventScroll:true});
+      const range=document.createRange(),selection=getSelection();
+      range.selectNodeContents(request);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      el('hp-test').scrollIntoView({block:'start'});
+    }
+  };
 })();</script>
 </body>
 </html>
