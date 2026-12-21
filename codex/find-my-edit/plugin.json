@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "find-my-edit",
-  "version": "1.2.0",
-  "description": "Find Git worktree edits by phrase, filename or no hint, even in clean commits.",
+  "version": "1.3.0",
+  "description": "Find edits in Git worktrees or search surviving local branches by phrase or filename.",
   "author": {
     "name": "A2-OZOLL"
   },
@@ -10,7 +10,7 @@
     "com.openai": {
       "interface": {
         "displayName": "Find My Edit",
-        "shortDescription": "Find Git worktree edits by phrase or filename.",
+        "shortDescription": "Find edits in Git worktrees and local branches.",
         "logo": "./assets/icon.png",
         "composerIcon": "./assets/icon.png"
       }

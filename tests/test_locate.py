@@ -1,5 +1,6 @@
 """Find My Edit discovery checks. Run directly with Python 3.10+ and Git."""
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 CODEX = ROOT / "codex/find-my-edit/skills/find-my-edit/auto.py"
@@ -27,6 +29,13 @@ def snapshot(root):
             for p in root.rglob("*") if p.is_file() and not p.is_symlink()}
 
 
+def load(path):
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 class Fixture(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="clean commit ")
@@ -45,6 +54,9 @@ class Fixture(unittest.TestCase):
 
     def add_tree(self, folder, branch):
         self.git(self.home, "worktree", "add", "-qb", branch, str(folder))
+
+    def close(self, folder):
+        self.git(self.home, "worktree", "remove", str(folder))
 
     def commit(self, folder, data, path=NAME, subject="Change"):
         (folder / path).write_bytes(data)
@@ -191,6 +203,31 @@ class ShallowLookup(Fixture):
             self.assertNotIn(self.boundary, answer["summary"])
         self.assertEqual(self.lookup("README.md", "--file")["matches"][0]["commit"], self.feature_tip)
 
+    def test_closed_shallow_ranges_and_pending_on_unverified_tree(self):
+        self.clone(split=True)
+        self.gallery()
+        self.close(self.agent)
+        (self.other / NAME).write_bytes(NEW)
+        mixed = self.lookup("Resume upload", "--phrase")
+        self.assertEqual(mixed["status"], "incomplete")
+        self.assertIn("Multiple matches", mixed["summary"])
+        self.assertEqual({m["layer"] for m in mixed["matches"]}, {"committed", "unstaged"})
+        (self.other / NAME).write_bytes(OLD)
+        self.close(self.other)
+        for client in (CODEX, CLAUDE):
+            result = self.lookup("Resume upload", "--phrase", client=client)
+            self.assertEqual(result["status"], "incomplete")
+            self.assertEqual(result["skipped"]["unverified shallow range"], 1)
+            hit, = result["matches"]
+            self.assertEqual(hit["commit"], self.feature_tip)
+            self.assertIsNone(hit["locations"][0]["tree"])
+            self.assertNotIn(self.cut, json.dumps(result))
+        self.assertFalse(self.lookup("Inherited label", "--phrase")["matches"])
+        self.git(self.home, "branch", "-D", "side")
+        complete = self.lookup("README.md", "--file")
+        self.assertEqual(complete["status"], "found")
+        self.assertEqual(complete["matches"][0]["commit"], self.feature_tip)
+
     def test_missing_merge_base_and_mixed_coverage(self):
         self.clone(split=True)
         for option, text in (("--phrase", "Inherited label"), ("--file", "README.md")):
@@ -240,6 +277,282 @@ class Lookup(Fixture):
         self.git(self.home, "init", "-qb", "main")
         self.commit(self.home, OLD)
         self.add_tree(self.agent, "chat/retry")
+
+    def test_folder_closed_but_branch_survives(self):
+        source = self.commit(self.agent, NEW, subject="HIDDEN-TEXT")
+        latest = self.commit(self.agent, NEW.replace(b"blue", b"green"))
+        tip = self.commit(self.agent, b"note\n", "note.md")
+        (self.home / NAME).write_bytes(OLD.replace(b"blue", b"red"))
+        self.git(self.home, "add", "--", NAME)
+        (self.home / NAME).write_bytes(OLD.replace(b"blue", b"white"))
+        opened = self.lookup("Resume upload", "--phrase")
+        self.assertEqual(opened["matches"][0]["locations"][0]["tree"], 2)
+        self.assertEqual(opened["branch_tips_checked"], 0)
+        self.close(self.agent)
+        self.git(self.home, "pack-refs", "--all")
+        for client in (CODEX, CLAUDE):
+            for mode, text, expected in (("--phrase", "Resume upload", source),
+                                         ("--file", "Retry button.py", latest),
+                                         ("--file", NAME.replace("/", "\\"), latest)):
+                result = self.lookup(text, mode, client=client)
+                self.assertEqual(result["status"], "found")
+                self.assertIn("no checkout", result["summary"])
+                self.assertNotIn("tree ", result["summary"])
+                self.assertEqual(result["other_worktrees"], 0)
+                row, = result["matches"]
+                place, = row["locations"]
+                self.assertEqual((row["layer"], row["path"], row["commit"]), ("committed", NAME, expected))
+                self.assertEqual((place["branch"], place["tree"], place["tip"]), ("chat/retry", None, tip))
+                self.assertEqual(row.get("line"), 1 if mode == "--phrase" else None)
+            self.assertEqual(self.lookup("", client=client)["candidates"], [])
+            self.lookup("", "--recover", "--branch", "chat/retry", client=client, reject=True)
+            self.lookup("Retry button.py", "--file", "--recover", client=client, reject=True)
+
+    def test_missing_registered_checkout_commit_only_and_preserve_numbering(self):
+        source = self.commit(self.agent, NEW)
+        latest = self.commit(self.agent, NEW.replace(b"blue", b"green"))
+        tip = self.commit(self.agent, b"other\n", "other.md")
+        (self.agent / NAME).write_bytes(NEW + b"# unique draft\n")
+        self.git(self.agent, "add", "--", NAME)
+        (self.agent / "extra.py").write_bytes(b"unique draft\n")
+        live = self.root / "z remaining"
+        self.add_tree(live, "live")
+        (live / "open.py").write_bytes(b"open work\n")
+        self.agent.rename(self.root / "elsewhere")
+        listing = self.git(self.home, "worktree", "list", "--porcelain", "-z")
+        self.assertIn("\0prunable ", listing)
+        self.assertFalse(self.agent.exists())
+        for client in (CODEX, CLAUDE):
+            for mode, hint, expected in (("--phrase", "Resume upload", source), ("--file", NAME, latest)):
+                report = self.lookup(hint, mode, client=client)
+                self.assertEqual(report["status"], "incomplete")
+                self.assertIn("pending edits are unknown", report["summary"])
+                self.assertEqual(report["skipped"], {"missing checkout": 1})
+                hit, = report["matches"]
+                place, = hit["locations"]
+                self.assertEqual((hit["layer"], hit["commit"], hit["path"]), ("committed", expected, NAME))
+                self.assertEqual((place["tree"], place["branch"], place["tip"]), (None, "chat/retry", tip))
+                self.assertEqual(hit.get("line"), 1 if mode == "--phrase" else None)
+        self.assertFalse(self.lookup("unique draft", "--phrase")["matches"])
+        other, = self.lookup("open.py", "--file")["matches"]
+        self.assertEqual((other["layer"], other["locations"][0]["tree"]), ("untracked", 3))
+        self.assertEqual(self.git(self.home, "worktree", "list", "--porcelain", "-z"), listing)
+
+    def test_missing_locked_or_detached_registration_stays_excluded(self):
+        self.commit(self.agent, NEW)
+        self.git(self.home, "worktree", "lock", "--reason", "HIDDEN-TEXT", str(self.agent))
+        self.git(self.home, "worktree", "add", "-q", "--detach", str(self.root/"offline"), "HEAD")
+        self.commit(self.root/"offline", NEW + b"# detached\n")
+        self.agent.rename(self.root/"locked copy")
+        (self.root/"offline").rename(self.root/"detached copy")
+        report = self.lookup("Resume upload", "--phrase")
+        self.assertEqual(report["status"], "incomplete")
+        self.assertFalse(report["matches"])
+        self.assertEqual(report["branch_tips_checked"], 0)
+
+    def test_recreated_directory_or_missing_parent_is_not_a_missing_leaf(self):
+        self.commit(self.agent, NEW)
+        self.agent.rename(self.root/"original")
+        self.agent.mkdir()
+        (self.agent / "replacement.py").write_bytes(NEW)
+        parent = self.root / "nested"
+        parent.mkdir()
+        self.add_tree(parent/"peer", "nested")
+        self.commit(parent/"peer", NEW + b"# nested\n")
+        parent.rename(self.root/"renamed")
+        report = self.lookup("Resume upload", "--phrase")
+        self.assertEqual(report["status"], "incomplete")
+        self.assertFalse(report["matches"])
+        self.assertEqual(report["branch_tips_checked"], 0)
+
+    def test_prunable_under_redirected_parent_stays_excluded(self):
+        folder = self.root / "nested"
+        folder.mkdir()
+        self.add_tree(folder/"checkout", "nested")
+        self.commit(folder/"checkout", NEW)
+        folder.rename(self.root / "moved")
+        empty = self.root/"empty"
+        empty.mkdir()
+        if os.name == "nt":
+            import _winapi
+            _winapi.CreateJunction(str(empty), str(folder))
+        else:
+            folder.symlink_to(empty, target_is_directory=True)
+        try:
+            self.assertIn("prunable ", self.git(self.home, "worktree", "list", "--porcelain"))
+            report = self.lookup("Resume upload", "--phrase")
+            self.assertEqual(report["status"], "incomplete")
+            self.assertFalse(report["matches"])
+            self.assertEqual(report["branch_tips_checked"], 0)
+        finally:
+            folder.rmdir() if os.name == "nt" else folder.unlink()
+
+    def test_changed_registration_invalidates_a_missing_checkout_match(self):
+        self.commit(self.agent, NEW)
+        moved = self.root / "temporarily away"
+        self.agent.rename(moved)
+        locator, auto = load(CODEX.with_name("locate.py")), load(CODEX)
+        paths = locator.committed_paths
+        def restore(*args):
+            # Same branch, tip and registered path. Only the prune flag changes.
+            moved.rename(self.agent)
+            return paths(*args)
+        with patch.object(locator, "committed_paths", side_effect=restore):
+            with self.assertRaisesRegex(auto.f.Stop, "Worktree changed"):
+                locator.lookup(auto, self.home, True, b"Resume upload")
+
+    def test_shared_commit_aliases_and_distinct_edits(self):
+        origin = self.commit(self.agent, NEW)
+        self.git(self.home, "branch", "saved", origin)
+        self.git(self.home, "branch", "alias", origin)
+        second = self.commit(self.agent, b"# header\n" + NEW)
+        self.close(self.agent)
+        result = self.lookup("Resume upload", "--phrase")
+        self.assertEqual((result["status"], result["branch_tips_checked"], result["paths_checked"]),
+                         ("found", 2, 2))
+        hit, = result["matches"]
+        self.assertNotIn("line", hit)
+        self.assertEqual(hit["commit"], origin)
+        self.assertEqual({(r["branch"], r["tip"], r["line"]) for r in hit["locations"]},
+                         {("alias", origin, 1), ("saved", origin, 1), ("chat/retry", second, 2)})
+        self.add_tree(self.agent, "another")
+        other = self.commit(self.agent, NEW.replace(b"blue", b"yellow"))
+        self.close(self.agent)
+        result = self.lookup("Resume upload", "--phrase", client=CLAUDE)
+        self.assertEqual(result["status"], "ambiguous")
+        self.assertEqual({h["commit"] for h in result["matches"]}, {origin, other})
+        self.assertIn("Multiple matches", result["summary"])
+
+    def test_closed_and_open_at_same_tip_keep_pending_separate(self):
+        source = self.commit(self.agent, NEW)
+        self.git(self.home, "branch", "closed", source)
+        (self.agent / NAME).write_bytes(NEW.replace(b"blue", b"green"))
+        self.git(self.agent, "add", "--", NAME)
+        (self.agent / NAME).write_bytes(NEW.replace(b"blue", b"red"))
+        (self.agent / "extra.py").write_bytes(NEW)
+        report = self.lookup("Retry button.py", "--file")
+        self.assertEqual(report["status"], "ambiguous")
+        layers = {h["layer"]: [r["tree"] for r in h["locations"]] for h in report["matches"]}
+        self.assertEqual(layers, {"committed": [2, None], "staged": [2], "unstaged": [2]})
+        extra, = self.lookup("extra.py", "--file")["matches"]
+        self.assertEqual((extra["layer"], extra["locations"][0]["tree"]), ("untracked", 2))
+
+    def test_no_merged_remote_stash_tag_or_deleted_branch(self):
+        old = self.commit(self.agent, NEW)
+        self.git(self.home, "merge", "--ff-only", "chat/retry")
+        self.close(self.agent)
+        self.commit(self.home, OLD)
+        self.add_tree(self.agent, "gone")
+        deleted = self.commit(self.agent, NEW + b"# elsewhere\n")
+        self.close(self.agent)
+        for ref in ("refs/stash", "refs/remotes/origin/saved", "refs/tags/sample"):
+            self.git(self.home, "update-ref", ref, deleted)
+        self.git(self.home, "branch", "-D", "gone")
+        for mode, text in (("--phrase", "Resume upload"), ("--file", NAME)):
+            result = self.lookup(text, mode)
+            self.assertEqual((result["status"], result["matches"]), ("none", []))
+            for sha in (old, deleted):
+                self.assertNotIn(sha, json.dumps(result))
+
+    def test_ref_moved_during_scan_is_not_reported(self):
+        self.commit(self.agent, NEW)
+        self.close(self.agent)
+        locator, auto = load(CODEX.with_name("locate.py")), load(CODEX)
+        paths = locator.committed_paths
+        def move(*args):
+            # Simulate another process moving the branch after discovery.
+            self.git(self.home, "update-ref", "refs/heads/chat/retry", "HEAD")
+            return paths(*args)
+        with patch.object(locator, "committed_paths", side_effect=move):
+            with self.assertRaisesRegex(auto.f.Stop, "branches changed"):
+                locator.lookup(auto, self.home, True, b"Resume upload")
+        self.assertEqual(self.lookup("Resume upload", "--phrase")["status"], "none")
+
+    def test_unsafe_and_indirect_refs_sensitive_paths_and_git_links(self):
+        self.commit(self.agent, NEW)
+        self.close(self.agent)
+        self.git(self.home, "branch", "-m", "chat/retry", "sk-fakeprivate123456")
+        self.git(self.home, "update-ref", "refs/remotes/origin/test", "sk-fakeprivate123456")
+        self.git(self.home, "symbolic-ref", "refs/heads/alias", "refs/remotes/origin/test")
+        self.add_tree(self.agent, "excluded")
+        self.commit(self.agent, NEW, ".env.local")
+        self.commit(self.agent, NEW + b'api_key = "synthetic-value"\n', "config.py")
+        # Match the Git link blob on disk without creating an OS symlink.
+        self.git(self.agent, "config", "core.symlinks", "false")
+        (self.agent / "redirect.py").write_bytes(NEW)
+        sha = self.git(self.agent, "hash-object", "-w", str(self.agent / ".env.local"))
+        self.git(self.agent, "update-index", "--add", "--cacheinfo", "120000," + sha + ",redirect.py")
+        self.git(self.agent, "commit", "-qm", "link")
+        self.close(self.agent)
+        result = self.lookup("Resume upload", "--phrase")
+        self.assertEqual(result["status"], "incomplete")
+        self.assertFalse(result["matches"])
+        self.assertEqual(result["skipped"]["excluded local reference"], 2)
+        self.assertEqual(result["skipped"]["excluded path"], 1)
+        self.assertEqual(result["skipped"]["unavailable or excluded file"], 2)
+        for value in ("alias", "config.py", ".env", "redirect.py"):
+            self.assertNotIn(value, json.dumps(result))
+
+    def test_limits_preserve_open_work_and_flag_unknown_branches(self):
+        self.commit(self.agent, NEW)
+        self.git(self.home, "branch", "alias", "chat/retry")
+        (self.agent / "draft.py").write_bytes(NEW)
+        locator, auto = load(CODEX.with_name("locate.py")), load(CODEX)
+        for limit in ("MAX_REFS", "MAX_BRANCH_TIPS", "MAX_PATHS"):
+            with patch.object(locator, limit, 0 if limit != "MAX_PATHS" else 1):
+                result = locator.lookup(auto, self.home, True, b"Resume upload")
+                self.assertEqual(result["status"], "incomplete")
+                self.assertIn("limit", result["skipped"])
+                self.assertIn("untracked", {m["layer"] for m in result["matches"]})
+
+    def test_missing_tip_does_not_hide_good_branch_or_leak_ref(self):
+        self.commit(self.agent, NEW)
+        self.close(self.agent)
+        self.add_tree(self.agent, "missing")
+        self.commit(self.agent, b"elsewhere\n", "lost.py")
+        oid = self.git(self.agent, "rev-parse", "HEAD")
+        self.close(self.agent)
+        (self.home / ".git/objects" / oid[:2] / oid[2:]).rename(self.root / "missing-object")
+        result = self.lookup("Resume upload", "--phrase")
+        self.assertEqual(result["status"], "incomplete")
+        self.assertEqual(result["skipped"]["unavailable branch tip"], 1)
+        self.assertEqual(result["matches"][0]["locations"][0]["branch"], "chat/retry")
+        self.assertNotIn(oid[:12], json.dumps(result))
+
+    def test_only_full_local_commit_ids_can_reach_git(self):
+        source = self.commit(self.agent, NEW)
+        self.close(self.agent)
+        locator, auto = load(CODEX.with_name("locate.py")), load(CODEX)
+        refs, _ = locator.local_refs(auto.f, self.home)
+        sha = self.git(self.home, "rev-parse", "chat/retry").encode()
+        refs += [b"refs/heads/test\0" + invalid + b"\0" for invalid in
+                 (sha[:12], sha+b"f", b"0"*len(sha), b"--help", b"HEAD", b"$(touch HIDDEN-TEXT)")]
+        refs += [b"refs/remotes/origin/not-local\0"+sha+b"\0",
+                 b"refs/heads/unsafe;HIDDEN-TEXT\0"+sha+b"\0"]
+        before = snapshot(self.root)
+        with patch.object(locator, "local_refs", return_value=(refs, True)):
+            result = locator.lookup(auto, self.home, True, b"Resume upload")
+        self.assertEqual(before, snapshot(self.root))
+        self.assertEqual(result["status"], "incomplete")
+        self.assertEqual(result["branch_tips_checked"], 1)
+        self.assertEqual(result["skipped"]["excluded local reference"], 8)
+        self.assertEqual(result["skipped"]["local reference warning"], 1)
+        self.assertEqual(result["matches"][0]["commit"], source)
+        self.assertNotIn("HIDDEN-TEXT", json.dumps(result))
+
+    def test_branch_has_no_checkout_filters_or_text_conversion(self):
+        source = self.commit(self.agent, NEW)
+        self.close(self.agent)
+        (self.home / "ignore.list").write_text(self.git(self.home, "rev-parse", source) + "\n", encoding="ascii")
+        self.git(self.home, "config", "blame.ignoreRevsFile", "ignore.list")
+        (self.home / ".gitattributes").write_bytes(b"*.py filter=test diff=test\n")
+        for key in ("filter.test.clean", "filter.test.process", "diff.test.textconv",
+                    "diff.test.command", "core.fsmonitor"):
+            self.git(self.home, "config", key, "touch HIDDEN-TEXT")
+        result = self.lookup("Resume upload", "--phrase")
+        self.assertEqual(result["status"], "found")
+        self.assertEqual(result["matches"][0]["commit"], source)
+        self.assertFalse(self.lookup("$(touch HIDDEN-TEXT)", "--phrase")["matches"])
 
     def test_clean_and_merged_and_pending(self):
         # Make an old version a true ancestor of home, then undo the change there.

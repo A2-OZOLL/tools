@@ -16,13 +16,13 @@ Already have this repository locally? Use [Hitstop.txt](hitstop-light/Hitstop.tx
 
 ### “My other chat fixed something. Where did it go?”
 
-[Find My Edit](codex/find-my-edit/skills/find-my-edit/SKILL.md) compares linked Git worktrees, even without a filename. It checks the change against your staged and unstaged work. Ask for a recovery copy to get a merged file outside the repository. Overlapping edits require review. The tool never replaces your file.
+[Find My Edit](codex/find-my-edit/skills/find-my-edit/SKILL.md) checks linked Git worktrees. Remember a phrase or filename? It can also find a committed change after the temporary checkout closes, as long as the unmerged local branch survives.
 
 Give your assistant [START.md](START.md) or use the installed plugin. Replace the sample words with a short, non-sensitive phrase or filename.
 
-> Find “Resume upload” across my Git worktrees. Which commit changed that line? Leave everything untouched.
+> Find “Resume upload” in this repo, including local branches without a checkout. Which commit changed that line? Leave everything untouched.
 
-A phrase can identify an earlier commit even when a newer edit touched the same file. A filename finds the latest outstanding file change and any pending versions. Review competing matches before recovering anything.
+A phrase can identify an earlier commit even when a newer edit touched the same file. A filename finds the latest outstanding file change and any pending versions in open checkouts. Review competing matches against your staged and unstaged work. A branch without a checkout is lookup only.
 
 ### “How long before someone can actually play my Roblox game?”
 
@@ -94,7 +94,7 @@ In your project, ask where your other chat left the edit. You can also run this 
 /find-my-edit:check
 ```
 
-[Claude Code](plugins/find-my-edit/skills/check/SKILL.md) and [Codex](codex/find-my-edit/skills/find-my-edit/SKILL.md) start with a read-only search. Both can prepare a separate recovery copy when asked. Neither helper overwrites a project file. A clean preview alone can't establish that a patch works.
+[Claude Code](plugins/find-my-edit/skills/check/SKILL.md) and [Codex](codex/find-my-edit/skills/find-my-edit/SKILL.md) start with a read-only search. Both can prepare a separate recovery copy from a linked checkout when asked. Neither helper overwrites a project file. A clean preview alone can't establish that a patch works.
 
 Try [First Five in Claude Code](plugins/roblox-first-five/skills/compare/SKILL.md) with the fictional curve. Replace `demo` with a local total export path when ready.
 
@@ -108,7 +108,7 @@ If you downloaded the ZIP, extract it and open the folder containing this README
 
 ## Requirements and checks
 
-The scripts use Python 3.10+ and the standard library. Find My Edit also needs a recent Git and a trusted local repository. It searches linked worktrees of one repository, excluding separate clones and stashes. Run these tests from a writable copy. They create temporary Git fixtures.
+The scripts use Python 3.10+ and the standard library. Find My Edit also needs a recent Git and a trusted local repository. Its search stays within that repository. It skips remote refs, stashes, deleted branches and separate clones. It cannot retrieve uncommitted files from a removed checkout. Run these tests from a writable copy. They create temporary Git fixtures.
 
 ```sh
 python -I -B codex/find-my-edit/skills/find-my-edit/test_find.py

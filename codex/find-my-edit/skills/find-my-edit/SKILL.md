@@ -1,6 +1,6 @@
 ---
 name: find-my-edit
-description: Locate a coding agent's missing edit by phrase or filename across Git worktrees, even in a clean local commit. Also supports discovery without a hint, conflict checks and recovery copies on request.
+description: Find missing edits by phrase or filename across Git worktrees and surviving local branches, even after a checkout closes. Linked checkouts also support discovery without a hint, conflict checks and recovery copies on request.
 ---
 
 # Find My Edit
@@ -16,6 +16,10 @@ python -I -B -X utf8 "<resolved skill directory>/auto.py" --phrase --brief
 ```
 
 For a basename or repo-relative path, replace `--phrase` with `--file`. Omit `--brief` for JSON with all matches, locations and any gaps. Report the branch or detached tree number, relative path, layer and commit when present. Tree numbers follow the current non-bare Git worktree list, starting at 1. Keep contents and commit subjects private.
+
+Both hints also check unmerged local branches without a checkout. For `tree: null`, report “no checkout” and distinguish the matching commit from the branch tip. Review the exact change against the current index and working file. Never invent a folder, switch branches or offer automatic recovery for that location. Skip remote refs, stashes, deleted branches and separate clones. Uncommitted files from a removed checkout are outside this search.
+
+If Git still lists a missing checkout as prunable, keep the result incomplete even when its branch commit is verified. Pending edits are unknown. Leave the registration untouched.
 
 A phrase identifies the last change to a matching line at the source revision. A filename identifies its latest unmerged file edit. A subject-only hit is a lead to verify. The source tip can be newer. Name competing matches and flag incomplete searches. Line numbers refer to the source version searched. A match cannot establish authorship, a clean merge or passing tests. Stop after reporting for a lookup.
 

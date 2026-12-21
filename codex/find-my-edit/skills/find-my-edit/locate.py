@@ -1,12 +1,16 @@
 """Read-only file/phrase lookup used by auto.py. Only metadata goes to stdout."""
 from collections import Counter
 import os
+from pathlib import Path
 import re
+import stat
 import subprocess
 import time
 
 
 MAX_TREES = 64
+MAX_REFS = 256
+MAX_BRANCH_TIPS = 64
 MAX_PATHS = 320
 MAX_LINES = 48
 SUBJECT_DEPTH = 32
@@ -19,6 +23,94 @@ DOC_PATH = re.compile(
     rb"""(https?://[a-z0-9.-]+\.[a-z]{2,63}|\.\.?|/?assets|/?images)"""
     rb"""((?:/[a-z0-9._~-]+){2,}/?)(?=$|[\s"')>?#])"""
 )
+
+
+def object_id(f, value, length=None):
+    f.require(len(value) in (40, 64) and (length is None or len(value) == length)
+              and re.fullmatch("[a-f0-9]+", value) and value.strip("0"), "Invalid object ID")
+    return value
+
+
+def local_refs(f, home):
+    # --no-merged can silently omit missing tips. Read only local names and IDs,
+    # keep warnings about broken refs private and verify ancestry separately.
+    command = [f.GIT, "--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false",
+               "-c", "core.hooksPath=" + os.devnull, "-c", "maintenance.auto=false",
+               "for-each-ref", "--sort=refname", "--count=" + str(MAX_REFS + 1),
+               "--format=%(refname)%00%(objectname)%00%(symref)", "refs/heads/"]
+    result = subprocess.run(command, cwd=home, env=f.ENV, stdin=subprocess.DEVNULL,
+                            capture_output=True, timeout=25)
+    f.require(result.returncode == 0, "Cannot verify local branches")
+    return result.stdout.splitlines(), bool(result.stderr)
+
+
+def registrations(f, home):
+    # Keep the full record for the final stability check, including HEAD,
+    # lock/prune flags and their reasons. Count non-bare entries in Git order.
+    trees = []
+    for block in f.git(home, "worktree", "list", "--porcelain", "-z").split(b"\0\0"):
+        if not block:
+            continue
+        fields = block.decode().split("\0")
+        info = dict(field.partition(" ")[::2] for field in fields)
+        f.require(len(info) == len(fields) and info.get("worktree"), "Invalid worktree registration")
+        if "bare" in info:
+            continue
+        path = Path(info["worktree"])
+        f.require(path.is_absolute() and f.local(path), "Use direct local worktrees")
+        branch = info.get("branch", "(detached)").removeprefix("refs/heads/")
+        trees.append((path, branch, info))
+    return trees
+
+
+def missing_leaf(a, path):
+    # Only absence of the final directory qualifies. Never descend through a
+    # missing or redirected ancestor, or inspect anything inside this path.
+    if path == path.parent or ".." in path.parts:
+        return False
+    a.check_root(path.parent)
+    if not stat.S_ISDIR(a.f.regular(path.parent).st_mode):
+        return False
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return True
+    return False
+
+
+def branch_tips(a, snapshot, trees, missing, here, gaps):
+    refs, warnings = snapshot
+    if warnings:
+        gaps["local reference warning"] += 1
+    if len(refs) > MAX_REFS:
+        gaps["limit"] += 1
+    checked = {branch for _, branch, _ in trees}
+    groups = {}
+    for row in refs[:MAX_REFS]:
+        try:
+            ref, raw_id, symbolic = row.split(b"\0")
+            a.f.require(ref.startswith(b"refs/heads/") and not symbolic, "Unsupported reference")
+            branch = ref[len(b"refs/heads/"):].decode("utf-8")
+            a.f.require(branch != "(detached)", "Ambiguous branch name")
+            if branch in checked and branch not in missing:
+                continue
+            a.f.require(len(branch) <= 256 and not branch.startswith("-") and a.safe_path(branch)
+                        and not a.f.RISK.search(branch.encode()), "Excluded reference")
+            tip = object_id(a.f, raw_id.decode("ascii"), len(here))
+        except (ValueError, a.f.Stop):
+            gaps["excluded local reference"] += 1
+            continue
+        a.f.require(branch not in missing or missing[branch][1] == tip,
+                    "Local branch and registration disagree. Run the search again.")
+        if tip != here:
+            groups.setdefault(tip, []).append(branch)
+    return groups
+
+
+def committed_paths(f, home, base, tip):
+    raw = f.git(home, "diff-tree", "--no-commit-id", "-r", "-z", "--name-only",
+                "--no-ext-diff", "--no-textconv", "--no-renames", base, tip, "--")
+    return {os.fsdecode(p) for p in raw.split(b"\0") if p}
 
 
 def validate(a, data, doc_query):
@@ -59,18 +151,18 @@ def origins(f, repo, here, tip, name, lines):
     if lines is None:
         commit = f.git(repo, "log", "--no-ext-diff", "--no-textconv", "--no-show-signature",
                        "-1", "--format=%H", here + ".." + tip, "--", name).strip().decode()
-        f.require(re.fullmatch(r"[0-9a-f]{40,64}", commit), "No unique history")
-        return [(commit, None)]
+        return [(object_id(f, commit, len(here)), None)]
     f.require(len(lines) <= MAX_LINES, "Narrow the phrase")
     ranges = [f"-L{n},{n}" for n in lines]
-    raw = f.git(repo, "blame", "--root", "--no-textconv", "--line-porcelain",
+    # Ignore lists can hide the exact edit or point outside this checkout.
+    raw = f.git(repo, "blame", "--no-ignore-revs-file", "--root", "--no-textconv", "--line-porcelain",
                 *ranges, tip, "--", name)
     ids = {int(n): sha.decode() for sha, n in
            re.findall(rb"^([a-f0-9]{40,64}) \d+ (\d+)(?: \d+)?$", raw, re.M)}
     f.require(set(ids) == set(lines), "Line history unavailable")
     found = {}
     for n in lines:
-        found.setdefault(ids[n], n)
+        found.setdefault(object_id(f, ids[n], len(here)), n)
     result = []
     for commit, n in found.items():
         code = f.git(repo, "merge-base", "--is-ancestor", commit, here, status_only=True)
@@ -89,15 +181,15 @@ def subject_hits(f, repo, here, tip, name, query):
     pairs = raw.split(b"\0")
     f.require(len(pairs) % 2 == 1 and pairs[-1] == b"", "Unexpected history")
     for sha, subject in zip(pairs[::2], pairs[1::2]):
-        f.require(re.fullmatch(rb"[0-9a-f]{40,64}", sha), "Unknown commit")
+        commit = object_id(f, sha.decode("ascii"), len(here))
         if query in subject.decode("utf-8").casefold():
             f.require(not f.RISK.search(subject), "Excluded subject")
-            yield sha.decode()
+            yield commit
 
 
 def describe(hits, partial):
     if not hits:
-        return ("Incomplete search. Check skipped worktrees or files before drawing conclusions." if partial
+        return ("Incomplete search. Check skipped branches, worktrees or files before drawing conclusions." if partial
                 else "No new match in the checked paths. Try another filename or a phrase from the changed code.")
     parts = []
     for hit in hits[:4]:
@@ -105,17 +197,20 @@ def describe(hits, partial):
         suffix = ":" + str(hit["line"]) if hit.get("line") else ""
         if hit["basis"] == "subject":
             suffix = " (commit subject only)"
-        places = ", ".join(f'{r["branch"]} (tree {r["tree"]})' for r in hit["locations"][:3])
+        places = ", ".join(f'{r["branch"]} (tree {r["tree"]})' if r["tree"] is not None
+                           else f'{r["branch"]} (no checkout, tip {r["tip"]})' for r in hit["locations"][:3])
         if len(hit["locations"]) > 3:
             places += ", ..."
         parts.append(f'{hit["layer"]}{ref} | {places} | {hit["path"]}{suffix}')
     if len(hits) > 4:
         parts.append(f"{len(hits)-4} more matches.")
-    if partial:
-        parts.append("Incomplete search. Review skipped paths or worktrees before choosing.")
-    elif len(hits) > 1:
+    if len(hits) > 1:
         parts.append("Multiple matches. Compare the paths and changes before choosing.")
-    elif hits[0]["basis"] == "subject":
+    if partial:
+        parts.append("Incomplete search. Review skipped branches, paths or worktrees before choosing.")
+    if partial or len(hits) > 1:
+        return "\n".join(parts)
+    if hits[0]["basis"] == "subject":
         parts.append("Inspect this commit's diff. The subject alone cannot confirm the edit.")
     elif hits[0]["layer"] == "committed":
         parts.append("Review this commit for that path against your index and working file before copying.")
@@ -140,15 +235,32 @@ def lookup(a, home, phrase, raw):
     a.check_root(home)
     f.regular(home / ".git")
     common = f.common_dir(home)
-    trees = f.worktrees(home)
+    trees = registrations(f, home)
     f.require(any(r == home for r, _, _ in trees), "Unknown checkout")
     depth = f.git(home, "rev-parse", "--is-shallow-repository").strip()
     f.require(depth in (b"true", b"false"), "Unknown history coverage")
     shallow = depth == b"true"
-    here = a.oid(home)
+    here = object_id(f, a.oid(home))
     end = time.monotonic() + SECONDS
     hits, gaps, cache = {}, Counter(), {}
-    examined = paths_seen = 0
+    examined = paths_seen = tips_checked = 0
+    missing = {}
+    branch_counts = Counter(branch for _, branch, _ in trees)
+    try:
+        snapshot = local_refs(f, home)
+    except errors:
+        snapshot = None
+        gaps["local branches unavailable"] += 1
+
+    def sources():
+        # Always check pending layers first. Aliases of an unchecked tip share
+        # one history walk and never acquire a disk file or an index.
+        for number, (repo, branch, info) in enumerate(trees, 1):
+            if repo != home:
+                yield number, repo, [branch], info, None
+        if snapshot is not None:
+            for tip, branches in branch_tips(a, snapshot, trees, missing, here, gaps).items():
+                yield None, home, branches, None, tip
 
     def read(item, doc_query):
         if item is None:
@@ -169,11 +281,11 @@ def lookup(a, home, phrase, raw):
                                       "basis": basis or ("line" if line else "file")})
         if commit:
             entry["commit"] = commit[:12]
-        place = {"branch": branch, "tree": number, "tip": tip[:12]}
-        if line:
-            place["line"] = line
-            entry["basis"] = "line"
-        entry["locations"].append(place)
+        for branch in branches:
+            place = {"branch": branch, "tree": number, "tip": tip[:12]}
+            if line:
+                place["line"] = line
+            entry["locations"].append(place)
         positions = {r.get("line") for r in entry["locations"]}
         if line and len(positions) == 1:
             entry["line"] = line
@@ -187,7 +299,7 @@ def lookup(a, home, phrase, raw):
         if local is None and staged is None:
             f.require(f.git(home, "check-ignore", "-q", "--", name, status_only=True) == 1,
                       "Ignored local destination")
-        disk = f.read_local(repo, name)
+        disk = f.read_local(repo, name) if number is not None else None
         working = f.read_local(home, name)
         for data in (disk, working):
             validate(a, data, doc_query)
@@ -201,6 +313,8 @@ def lookup(a, home, phrase, raw):
             elif phrase:
                 for commit in subject_hits(f, repo, here, tip, name, query):
                     record(name, "committed", commit, basis="subject")
+        if number is None:
+            return
         for label, before, after in (("staged", head, index),
                                      ("untracked" if head is None and index is None else "unstaged", index, disk)):
             if after == before or after in home_versions or (label == "unstaged" and after == head):
@@ -209,24 +323,41 @@ def lookup(a, home, phrase, raw):
             if positions is None or positions:
                 record(name, label, line=positions[0] if positions else None)
 
-    for number, (repo, branch, born) in enumerate(trees, 1):
-        if repo == home:
-            continue
-        if examined >= MAX_TREES or paths_seen >= MAX_PATHS or time.monotonic() >= end:
+    for number, repo, branches, info, tip in sources():
+        if (paths_seen >= MAX_PATHS or time.monotonic() >= end
+                or (number is None and tips_checked >= MAX_BRANCH_TIPS)):
             gaps["limit"] += 1
             break
-        examined += 1
+        if number is not None and examined >= MAX_TREES:
+            gaps["limit"] += 1
+            continue
         try:
-            a.check_root(repo)
-            f.require(born and f.regular(repo / ".git")
-                      and f.common_dir(repo) == common, "Unavailable worktree")
-            f.require(len(branch) <= 256 and a.safe_path(branch) and not f.RISK.search(branch.encode()),
-                      "Excluded reference")
-            tip = a.oid(repo)
+            if number is not None:
+                examined += 1
+                branch = branches[0]
+                f.require(len(branch) <= 256 and a.safe_path(branch) and not f.RISK.search(branch.encode()),
+                          "Excluded reference")
+                if "prunable" in info:
+                    f.require(set(info) == {"worktree", "HEAD", "branch", "prunable"}
+                              and info["branch"] == "refs/heads/" + branch
+                              and branch_counts[branch] == 1 and missing_leaf(a, repo),
+                              "Unverified checkout")
+                    missing[branch] = (repo, object_id(f, info["HEAD"], len(here)))
+                    gaps["missing checkout"] += 1
+                    continue
+                a.check_root(repo)
+                f.require(info.get("HEAD", "").strip("0") and f.regular(repo / ".git")
+                          and f.common_dir(repo) == common, "Unavailable worktree")
+                tip = object_id(f, a.oid(repo), len(here))
+            else:
+                tips_checked += 1
+                f.require(f.git(home, "cat-file", "-t", tip).strip() == b"commit", "Missing branch commit")
             try:
                 bases = f.git(home, "merge-base", "--all", here, tip).decode().split()
                 f.require(len(bases) == 1, "Check common history")
-                base = bases[0]
+                base = object_id(f, bases[0], len(here))
+                if number is None and base == tip:
+                    continue
                 # A shallow cut appears as a root. Cuts shared below the base
                 # cannot supply an unmerged origin. A root on either exclusive
                 # side (including a merged side branch) makes the range unsafe.
@@ -236,12 +367,17 @@ def lookup(a, home, phrase, raw):
                     f.require(not roots.strip(), "Truncated side history")
             except errors:
                 gaps["unverified shallow range" if shallow else "unverified history"] += 1
-                continue
-            # Do not let a repository-defined clean filter run during a worktree diff.
-            settings = f.git(repo, "config", "--name-only", "--list", "-z").lower().split(b"\0")
-            f.require(not any(k.startswith(b"filter.") and k.endswith((b".clean", b".process"))
-                              for k in settings), "Local filter requires review")
-            pending, committed = a.changed(repo, base, skip_submodules=True)
+                if number is None:
+                    continue
+                base = tip  # Still check pending work, without attributing any history.
+            if number is None:
+                pending, committed = set(), committed_paths(f, home, base, tip)
+            else:
+                # Never let a repository-defined clean filter run during a worktree diff.
+                settings = f.git(repo, "config", "--name-only", "--list", "-z").lower().split(b"\0")
+                f.require(not any(k.startswith(b"filter.") and k.endswith((b".clean", b".process"))
+                                  for k in settings), "Local filter requires review")
+                pending, committed = a.changed(repo, base, skip_submodules=True)
             names = []
             for name in sorted(pending | committed):
                 if not phrase and os.path.normcase(name if "/" in text else name.rsplit("/", 1)[-1]) != query:
@@ -257,9 +393,9 @@ def lookup(a, home, phrase, raw):
             # Restrict tree reads to changed paths, in short batches even on Windows.
             for start in range(0, len(names), 24):
                 batch = names[start:start+24]
-                tables = [a.files(root, rev, is_index, batch) for root, rev, is_index in
-                          ((repo, base, False), (repo, tip, False), (repo, tip, True),
-                           (home, here, False), (home, here, True))]
+                tables = (a.files(repo, base, False, batch), a.files(repo, tip, False, batch),
+                          a.files(repo, tip, True, batch) if number is not None else {},
+                          a.files(home, here, False, batch), a.files(home, here, True, batch))
                 for name in batch:
                     if time.monotonic() >= end:
                         gaps["limit"] += 1
@@ -270,10 +406,15 @@ def lookup(a, home, phrase, raw):
                         gaps["unavailable or excluded file"] += 1
                 if time.monotonic() >= end:
                     break
-            f.require(a.oid(repo) == tip, "Source moved")
+            if number is not None:
+                f.require(a.oid(repo) == tip, "Source moved")
         except errors:
-            gaps["unavailable or excluded worktree"] += 1
-    f.require(a.oid(home) == here and f.worktrees(home) == trees, "Worktree changed. Run the search again.")
+            gaps["unavailable or excluded worktree" if number is not None else "unavailable branch tip"] += 1
+    if snapshot is not None:
+        f.require(local_refs(f, home) == snapshot, "Local branches changed. Run the search again.")
+    f.require(a.oid(home) == here and registrations(f, home) == trees
+              and all(missing_leaf(a, path) for path, _ in missing.values()),
+              "Worktree changed. Run the search again.")
     # Commit subjects are leads only. Never let a message masquerade as the
     # origin when there is line evidence or an incomplete content search.
     rows = [row for row in hits.values() if row["basis"] != "subject"]
@@ -281,9 +422,12 @@ def lookup(a, home, phrase, raw):
         rows = list(hits.values())
     status = "incomplete" if gaps else "ambiguous" if len(rows) > 1 else "found" if rows else "none"
     summary = describe(rows, gaps)
+    if missing:
+        summary += "\nA registered checkout is missing. Its pending edits are unknown."
     if shallow:
         summary += "\nShallow clone. Only verified local ranges were searched."
         if gaps["unverified shallow range"]:
             summary += " At least one shallow range could not be verified."
     return {"status": status, "summary": summary, "matches": rows, "skipped": dict(gaps),
-            "other_worktrees": examined, "paths_checked": paths_seen, "shallow": shallow}
+            "other_worktrees": examined, "branch_tips_checked": tips_checked,
+            "paths_checked": paths_seen, "shallow": shallow}
