@@ -31,12 +31,18 @@ button:disabled{cursor:default;opacity:.45}
 .time:has([aria-invalid=true]){border-color:#f5b89e}
 #seconds{color:white;background:none;width:calc(6.5ch + 7px);height:44px;padding:0 0 0 7px;border:none;outline:none;font-weight:600;font-size:20px;text-align:right;appearance:textfield}
 #seconds::-webkit-inner-spin-button,#seconds::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.scenario.precise .time{flex:1;max-width:260px;min-width:0}
+.scenario.precise #seconds{width:100%;min-width:0;text-overflow:ellipsis}
 #jump,#restore{background:transparent;color:var(--blue);padding:10px 1px;text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:#6892aa;text-underline-offset:4px;min-height:44px;font-size:15px}
 #jump{flex:none;margin-left:auto}
 #jump:hover,#restore:hover{text-decoration-color:var(--blue)}
-.chart-head{margin:18px 0 7px}
+.chart-head{min-height:44px;gap:10px;margin:4px 0 3px}
 .chart-head h2,#source{font-size:15px;letter-spacing:0;font-weight:500;color:#d9dce5}
-#source{color:var(--sub);font-size:14px}
+#source{color:var(--sub);font-size:14px;margin-left:auto}
+#copy-example{width:9em;min-height:44px;padding:0;background:transparent;color:var(--blue);font-size:14px;text-align:right;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#6892aa}
+#copy-example:hover{text-decoration-color:var(--blue)}
+#manual-link{font-size:14px;color:var(--sub)}
+#example-url{color:var(--blue);padding:9px 0;overflow-wrap:anywhere;user-select:all}
 #plot{width:100%;height:218px;display:block;overflow:visible;font-family:inherit}
 #plot .other{fill:url(#other)}
 #plot .selected{fill:url(#selected)}
@@ -88,11 +94,14 @@ footer{margin-top:15px;border-top:1px solid var(--edge);padding-top:15px;font-si
  .intro{font-size:16px;margin-top:9px}
  #explorer{margin:15px 0 9px;padding-top:13px}
  .scenario{gap:8px}
+ .scenario.precise{position:relative}
+ .scenario.precise label{position:absolute;left:9px;top:-8px;padding:0 4px;background:#151619;color:#d3d8e0;font-size:12px;line-height:16px}
+ .scenario.precise #seconds{font-size:16px;padding-top:6px}
  .scenario label{font-size:16px}
  .time{gap:3px;padding-right:8px}
  #seconds{font-size:18px}
  #jump{font-size:14px}
- .chart-head{margin:13px 0 5px}
+ .chart-head{gap:6px;margin:3px 0 0}
  #plot{height:183px}
  .rail{margin-inline:2px}
  #plot .value{font-size:22px}
@@ -119,7 +128,7 @@ footer{margin-top:15px;border-top:1px solid var(--edge);padding-top:15px;font-si
  #seconds{font-size:17px}
  .scenario{gap:6px}
  #jump{font-size:13px}
- .chart-head h2,#source{font-size:13px}
+ .chart-head h2,#source,#copy-example{font-size:13px}
  #plot{height:161px}
  #plot .value{font-size:20px}
  .actions{gap:14px}

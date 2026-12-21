@@ -43,6 +43,9 @@
   const scenario=get('scenario-note');
   const file=get('csv'),restore=get('restore'),fileError=get('file-error');
   const copyQuestion=get('copy-question'),question=get('question'),manual=get('manual');
+  const copyExample=get('copy-example'),linkStatus=get('link-status');
+  const linkBox=get('manual-link'),linkText=get('example-url');
+  const exampleBase=document.querySelector('link[rel="canonical"]').href+'#demo-';
   const status=get('question-status'),reading=get('reading'),drop=get('drop'),half=get('half');
   let points=null, report=null, own=false, revision=0, copyAttempt=0;
 
@@ -118,6 +121,56 @@
     plot.replaceChildren(svg);
   }
 
+  // Share only plain decimals that round-trip exactly through the calculator.
+  // A number input can accept extra zeroes or silently round a long fraction.
+  function decimal(value){
+    if(value.length>340||!/^(?:\d+|\d*\.\d+)$/.test(value))return null;
+    const n=Number(value);
+    if(n>300||!Number.isFinite(n))return null;
+    const [whole,fraction='']=value.split('.');
+    const tail=fraction.replace(/0+$/,'');
+    const normalized=(whole.replace(/^0+/,'')||'0')+(tail?'.'+tail:'');
+    const [digits,exponent]=String(n).split('e-');
+    const canonical=exponent?'0.'+'0'.repeat(Number(exponent)-1)+digits.replace('.',''):digits;
+    return normalized===canonical?canonical:null;
+  }
+  function linkedTime(){
+    const hash=location.hash;
+    if(!hash.startsWith('#demo-'))return '165';
+    const value=hash.slice(6);
+    return decimal(value)===value?value:'165';
+  }
+  function exampleTime(){
+    if(own||points!==engine.demo||!report||!seconds.validity.valid||
+       report.scenario_s_since_join!==seconds.valueAsNumber)return null;
+    return decimal(seconds.value);
+  }
+  let linkAttempt=0;
+  function clearLink(){
+    linkAttempt++;
+    linkStatus.textContent=linkText.textContent='';
+    linkBox.hidden=true;
+    copyExample.textContent='Copy example link';
+  }
+  copyExample.onclick=async()=>{
+    const value=exampleTime();
+    if(value===null)return;
+    clearLink();
+    const attempt=linkAttempt, url=exampleBase+value;
+    try{
+      await navigator.clipboard.writeText(url);
+      if(attempt!==linkAttempt)return;
+      copyExample.textContent='Link copied';
+      linkStatus.textContent='Fictional example link copied.';
+      setTimeout(()=>{if(attempt===linkAttempt)clearLink()},2200);
+    }catch{
+      if(attempt!==linkAttempt)return;
+      linkText.textContent=url;
+      linkBox.hidden=false;
+      linkStatus.textContent='Use Copy on the selected link.';
+      selectText(linkText);
+    }
+  };
   function forgetQuestion(){
     copyAttempt++;
     status.textContent=question.textContent='';
@@ -125,6 +178,8 @@
   }
   function clearReading(){
     report=null;
+    clearLink();
+    copyExample.hidden=copyExample.disabled=true;
     display.hidden=half.hidden=true;
     copyQuestion.disabled=true;
     plot.replaceChildren();drop.replaceChildren();
@@ -133,6 +188,7 @@
   }
   function update(){
     forgetQuestion();
+    seconds.closest('.scenario').classList.toggle('precise',seconds.value.length>6);
     const n=seconds.valueAsNumber;
     const valid=Number.isFinite(n)&&n>=0&&n<=300&&seconds.validity.valid;
     seconds.setAttribute('aria-invalid',String(!valid));
@@ -148,6 +204,8 @@
       return;
     }
     copyQuestion.disabled=false;
+    clearLink();
+    copyExample.hidden=copyExample.disabled=exampleTime()===null;
     display.hidden=false;
     scrub.value=String(n);
     scrub.setAttribute('aria-valuetext',n+' seconds after join');
@@ -199,13 +257,13 @@
     }
   };
 
-  function reset(){
+  function reset(time='165'){
     revision++;
     file.value='';fileError.textContent='';
     restore.hidden=true;own=false;
     source.textContent='Fictional data';
     scenario.textContent='A Roblox player picks a route. How soon after joining could the bridge open?';
-    seconds.value='165';
+    seconds.value=time;
     points=engine.demo;
     update();
   }
@@ -247,10 +305,20 @@
     update();
   };
   restore.onclick=()=>{reset();seconds.focus({preventScroll:true})};
-  window.addEventListener('pagehide',reset);
+  // Incoming examples may change the fictional clock, never a local import,
+  // including a pending read or a failed parse waiting for the user's choice.
+  function followExample(){
+    if(points!==engine.demo||own)return;
+    if(location.hash&&!/^#demo(?:-|$)/.test(location.hash))return;
+    seconds.value=linkedTime();
+    update();
+  }
+  window.addEventListener('hashchange',followExample);
+  window.addEventListener('pagehide',()=>reset());
+  window.addEventListener('pageshow',event=>{if(event.persisted)followExample()});
   if('ResizeObserver' in window)new ResizeObserver(draw).observe(plot);
   else window.addEventListener('resize',draw);
   explorer.hidden=false;
   get('unavailable').hidden=true;
-  reset();
+  reset(linkedTime());
 })();
