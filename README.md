@@ -1,10 +1,18 @@
 # A2-OZOLL tools
 
+[Copy a free prompt](https://a2-ozoll.github.io/tools/) · [Try the 25-coin Roblox example](https://a2-ozoll.github.io/tools/rejoin-check/)
+
 Give your coding assistant this repository and one sentence. No account with us, API key or form. The guides work locally in Codex and Claude Code. Your assistant must have access to your project and may use its usual credits.
 
 ### “My other chat fixed something. Where did it go?”
 
 [Find My Edit](codex/find-my-edit/skills/find-my-edit/SKILL.md) compares linked Git worktrees, even without a filename. It checks the change against your staged and unstaged work. Ask for a recovery copy to get a merged file outside the repository. Overlapping edits require review. The tool never replaces your file.
+
+Give your assistant [START.md](START.md) or use the installed plugin. Replace the sample words with a short, non-sensitive phrase or filename.
+
+> Find “Resume upload” across my Git worktrees. Which commit changed that line? Leave everything untouched.
+
+A phrase can identify an earlier commit even when a newer edit touched the same file. A filename finds the latest outstanding file change and any pending versions. Review competing matches before recovering anything.
 
 ### “How long before someone can actually play my Roblox game?”
 
@@ -88,6 +96,7 @@ The scripts use Python 3.10+ and the standard library. Find My Edit also needs a
 python -I -B codex/find-my-edit/skills/find-my-edit/test_find.py
 python -I -B tests/test_plugin.py
 python -I -B tests/test_auto.py
+python -I -B tests/test_locate.py
 ```
 
 Keep personal recordings and analytics exports local. Only share data you intend your assistant to process.

@@ -26,13 +26,23 @@ def safe_path(name):
     return True
 
 
+def check_root(root):
+    """Reject redirected checkout ancestors before Git or resolve follows them."""
+    f.require(f.local(root) and ".." not in root.parts, "Use a direct local checkout path")
+    path = root.absolute()
+    for parent in reversed(path.parents):
+        f.regular(parent)
+    f.regular(path)
+
+
 def oid(repo):
     return f.git(repo, "rev-parse", "--verify", "HEAD").decode().strip()
 
 
-def files(repo, rev, index=False):
+def files(repo, rev, index=False, paths=()):
     # Never use ls-files -m, external diff drivers or text conversion.
-    rows = f.git(repo, "ls-files", "--stage", "-t", "-z") if index else f.git(repo, "ls-tree", "-rz", rev)
+    rows = (f.git(repo, "ls-files", "--stage", "-t", "-z", "--", *paths) if index else
+            f.git(repo, "ls-tree", "-rz", rev, "--", *paths))
     out = {}
     for item in rows.split(b"\0"):
         if not item:
@@ -48,13 +58,16 @@ def files(repo, rev, index=False):
     return out
 
 
-def changed(repo, base):
+def changed(repo, base, *, skip_submodules=False):
     # --no-ext-diff and --no-textconv keep changes as names. No checkout filters
     # are executed when reading blob bytes. Only use on trusted repositories.
-    pending = f.git(repo, "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
-                    "--name-only", "-z", "HEAD", "--")
-    staged = f.git(repo, "diff", "--cached", "--no-ext-diff", "--no-textconv",
-                   "--no-renames", "--name-only", "-z", "HEAD", "--")
+    # A staged change restored on disk can make git diff refresh index timestamps.
+    diff = ("-c", "diff.autoRefreshIndex=false", "diff", "--no-ext-diff", "--no-textconv",
+            "--no-renames", "--name-only", "-z")
+    if skip_submodules:
+        diff += ("--ignore-submodules=all",)
+    pending = f.git(repo, *diff, "HEAD", "--")
+    staged = f.git(repo, *diff, "--cached", "HEAD", "--")
     commits = f.git(repo, "diff-tree", "--no-commit-id", "-r", "-z", "--name-only",
                     "--no-ext-diff", "--no-textconv", "--no-renames", base, "HEAD", "--")
     new = f.git(repo, "ls-files", "--others", "--exclude-standard", "-z")
@@ -208,17 +221,40 @@ def recover(home, path=None, branch=None):
     return result
 
 
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        # Avoid reflecting untrusted arguments in error messages.
+        self.exit(2, "Invalid arguments. Use --help. Supply file or phrase queries on stdin.\n")
+
+
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    ap = Parser(description=__doc__, allow_abbrev=False)
     ap.add_argument("--repo", type=Path, default=Path.cwd())
     ap.add_argument("--branch", help="Exact source branch for disambiguation")
     ap.add_argument("--path", help="Exact path relative to the checkout")
     ap.add_argument("--recover", action="store_true", help="Create a single merged copy outside Git")
+    query = ap.add_mutually_exclusive_group()
+    query.add_argument("--file", action="store_true", help="Read a basename or relative path from stdin")
+    query.add_argument("--phrase", action="store_true", help="Read a literal line fragment from stdin")
+    ap.add_argument("--brief", action="store_true", help="Plain-text result for --file or --phrase")
     args = ap.parse_args()
+    lookup = args.file or args.phrase
+    if (lookup and (args.recover or args.branch is not None or args.path is not None)) or (args.brief and not lookup):
+        ap.error("Separate discovery from recovery")
     if args.path is not None:
         f.require(safe_path(args.path), "Unsupported or sensitive path")
     f.require(f.local(args.repo), "Use local Git")
+    if lookup:
+        check_root(args.repo)
     home = Path(f.git(args.repo, "rev-parse", "--show-toplevel").decode().rstrip("\r\n"))
+    if lookup:
+        location = Path(__file__).with_name("locate.py")
+        module = importlib.util.spec_from_file_location("local_lookup", location)
+        finder = importlib.util.module_from_spec(module)
+        module.loader.exec_module(finder)
+        result = finder.lookup(sys.modules[__name__], home, args.phrase, sys.stdin.buffer.read(1025))
+        print(result["summary"] if args.brief else json.dumps(result, ensure_ascii=True, indent=2))
+        return
     result = recover(home, args.path, args.branch) if args.recover else scan(home, args.path, args.branch)[0]
     print(json.dumps(result, ensure_ascii=True, indent=2))
 

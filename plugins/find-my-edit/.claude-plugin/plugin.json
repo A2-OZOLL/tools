@@ -1,7 +1,7 @@
 {
   "name": "find-my-edit",
-  "version": "1.1.0",
-  "description": "Find missing edits across worktrees without needing a filename.",
+  "version": "1.2.0",
+  "description": "Find Git worktree edits by phrase, filename or no hint, even in clean commits.",
   "author": {
     "name": "A2-OZOLL"
   },

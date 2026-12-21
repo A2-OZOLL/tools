@@ -8,7 +8,7 @@
     {
       "name": "find-my-edit",
       "source": "./plugins/find-my-edit",
-      "description": "Find missing edits across worktrees without needing a filename."
+      "description": "Find Git worktree edits by phrase, filename or no hint, even in clean commits."
     },
     {
       "name": "roblox-first-five",
