@@ -8,7 +8,9 @@ Find the missing edit in my current Git project. Start from the task and local G
 
 Use git worktree list --porcelain. In this checkout and its linked worktrees, inspect git status --short, changed paths and recent local commits. Include staged, unstaged, untracked, renamed and deleted paths. Disable optional locks, lazy fetching, external diffs and text conversion. Use literal path arguments.
 
-For a phrase or filename, also check unmerged local branches with no checkout. Read their commits directly without switching branches. Trace a surviving phrase to the commit that changed its line. For a filename, show the latest outstanding change to that file. Distinguish both from the branch tip. Skip remote refs, stashes and deleted branches. Flag incomplete history or competing matches.
+Even without a phrase or filename, check unmerged local branches with no checkout. Use git branch --no-merged HEAD and inspect local commits without switching branches. Compare each tip to its merge base with HEAD. Group names pointing to the same tip. Skip remote refs, stashes and deleted branches. Flag incomplete history or competing matches.
+
+Use the task to narrow the changed paths. For each likely file, distinguish the latest outstanding file edit from the branch tip. Trace a surviving phrase to the commit that changed its line. If the folder is gone, only its committed work can be found on the branch. Do not create a checkout or recover files.
 
 If given a filename, match the basename or exact relative path. For a short non-sensitive phrase, compare literal text in memory across changed lines, including clean commits. Pass user text as data, never as shell code. Use Git blame at the source revision for a surviving committed line. Distinguish that commit from the latest file edit and the branch tip. Exclude already merged history, label pending versions separately and flag ties or incomplete history. A commit subject alone is only a lead.
 
@@ -16,7 +18,7 @@ Match candidates to the task, branch differences and commit history. Compare the
 
 Lead with the likely source branch or detached HEAD, relative path, commit or pending layer, evidence and conflict risk. Give line ranges without private contents. If uncertain, list the plausible matches and why. If none, report coverage and gaps. Never infer ownership or claim a clean fit from an incomplete scan.
 
-If the original user requested recovery, after locating a unique change verify its exact diff, preserve local and staged work and check for overlapping edits. Only apply a reviewed change the user asked to restore. Verify the result locally with an appropriate trusted test. If there is a real conflict, explain the choice in terms of behavior instead of asking for a patch ID.
+Stop after the lookup. For a separate recovery request, the installed plugin can prepare a copy outside the project from a linked checkout with a unique, reviewed change. Preserve staged and working edits. A branch without a checkout supports lookup only.
 
 ## When can a new player actually play my Roblox game?
 

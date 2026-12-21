@@ -3,7 +3,7 @@
 [Try an example on your phone](https://a2-ozoll.github.io/tools/). No install or A2-OZOLL account needed.
 
 - **[Rejoin Check](https://a2-ozoll.github.io/tools/rejoin-check/#demo)** · Charged twice for one unlock? Set **Load key** to `progress` to keep 37 tokens.
-- **[Find My Edit](https://a2-ozoll.github.io/tools/find-my-edit/#demo)** · Find “Resume run” after the chat folder closes.
+- **[Find My Edit](https://a2-ozoll.github.io/tools/find-my-edit/#demo)** · The chat folder closed. Find the missing button without a filename.
 - **[Hitstop Light](https://a2-ozoll.github.io/tools/hitstop-light/#demo)** · Tap **HIT**. The marker pauses. Damage stays the same.
 - **[First Five](https://a2-ozoll.github.io/tools/first-five/#demo-45)** · Switch a player’s wait from 45 to 165 seconds.
 - **[Compare Roblox saves](https://a2-ozoll.github.io/tools/compare-roblox-saves/#demo)** · See why an invisible gate still blocks players.
@@ -11,7 +11,7 @@
 **For your own project**, give Codex or Claude Code this link and say what went wrong.
 
 > <https://a2-ozoll.github.io/tools/start.txt><br>
-> My other chat added “Resume run”. Where did that edit go?
+> My other chat changed the play button, but I still see the old one. Where did the edit go?
 
 Your assistant needs project access and may use credits. The browser examples use fictional data and don’t test live Roblox gameplay.
 
@@ -23,7 +23,7 @@ To install, give your assistant a reviewed local copy of [Hitstop.txt](hitstop-l
 
 ### “My other chat fixed something. Where did it go?”
 
-[Find My Edit](codex/find-my-edit/skills/find-my-edit/SKILL.md) checks linked Git worktrees. If the checkout closed but an unmerged local branch survives, a phrase can identify the commit that changed a line. A filename finds the latest outstanding edit to that file. Closed checkouts support lookup only.
+[Find My Edit](codex/find-my-edit/skills/find-my-edit/SKILL.md) checks linked Git worktrees and unmerged local branches. If a temporary checkout closed, describe what should have changed. Your agent can narrow the list of changed files, then trace a line to its commit. For example, the button label, the subtitle in the same file and the latest commit on the branch can all come from different edits. Only committed changes survive on a branch. Closed checkouts support lookup only.
 
 ### “How long before someone can actually play my Roblox game?”
 
