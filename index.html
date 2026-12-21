@@ -7,24 +7,24 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Free tools for coding and Roblox · A2-OZOLL</title>
-<meta name="description" content="Find a lost Git edit, trace a Roblox opening, test an interrupted unlock or compare two saves in your browser. Four free tools. No plugin needed.">
+<meta name="description" content="Five free tools. Try Hitstop Light, find a Git edit, trace a Roblox opening, check an interrupted purchase or compare saves in your browser.">
 <link rel="canonical" href="https://a2-ozoll.github.io/tools/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="A2-OZOLL">
 <meta property="og:title" content="Free tools for coding and Roblox · A2-OZOLL">
-<meta property="og:description" content="Find a lost Git edit, trace a Roblox opening, test an interrupted unlock or compare two saves in your browser. Four free tools. No plugin needed.">
+<meta property="og:description" content="Five free tools. Try Hitstop Light, find a Git edit, trace a Roblox opening, check an interrupted purchase or compare saves in your browser.">
 <meta property="og:url" content="https://a2-ozoll.github.io/tools/">
 <meta property="og:image" content="https://a2-ozoll.github.io/tools/assets/tools.png">
 <meta property="og:image:secure_url" content="https://a2-ozoll.github.io/tools/assets/tools.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Four free tools — Find a Git edit or check your Roblox game.">
+<meta property="og:image:alt" content="Five free tools — Find a Git edit, compare saves or add Roblox hit feedback.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Free tools for coding and Roblox · A2-OZOLL">
-<meta name="twitter:description" content="Find a lost Git edit, trace a Roblox opening, test an interrupted unlock or compare two saves in your browser. Four free tools. No plugin needed.">
+<meta name="twitter:description" content="Five free tools. Try Hitstop Light, find a Git edit, trace a Roblox opening, check an interrupted purchase or compare saves in your browser.">
 <meta name="twitter:image" content="https://a2-ozoll.github.io/tools/assets/tools.png">
-<meta name="twitter:image:alt" content="Four free tools — Find a Git edit or check your Roblox game.">
+<meta name="twitter:image:alt" content="Five free tools — Find a Git edit, compare saves or add Roblox hit feedback.">
 
 <link rel="icon" href="assets/monogram.webp">
 <style>
@@ -36,7 +36,23 @@
 <main>
 <header><h1><img class="logo" src="assets/monogram.webp" alt=""><img class="name" src="assets/name.svg" alt="A2-OZOLL"></h1>
 <p>Free tools for coding and Roblox</p>
-<small>Copy a prompt for Codex or Claude Code, or compare saves here.</small></header>
+<small>Try an example or copy a prompt for Codex or Claude Code.</small></header>
+<section id="hitstop-light" aria-labelledby="hitstop-light-title">
+<img width="56" height="56" src="assets/hitstop-mark.png" alt="">
+<div class="task"><h2 id="hitstop-light-title">Hitstop Light</h2><p>Hold the marker for 150 ms on a Roblox hit. Damage stays the same.</p>
+<div class="links"><a href="hitstop-light/hitstop-light.txt">Read prompt</a><a href="hitstop-light/#demo" class="example">Try a hit <span aria-hidden="true">↗</span></a></div></div>
+<button type="button" hidden aria-label="Copy prompt for Hitstop Light">Copy</button>
+<p role="status"></p><pre tabindex="0" hidden>Add Hitstop Light to my open Roblox Rojo project. Give confirmed hits a 150 ms marker hold at full power. Leave movement, damage and game logic alone.
+
+Review the complete Python helper as text first, including its generated client. Use a supplied copy or get only this public file, keeping it outside my project for undo.
+https://raw.githubusercontent.com/A2-OZOLL/tools/main/hitstop-light/Hitstop.txt
+
+Keep game data local. No uploads, further network access, dependency installs, project code execution, Studio, sync or publishing. From the intended project run python -ISB "../Hitstop.txt" plan . with local Python 3.9+ using the actual saved path.
+
+Before applying anything, inspect the Rojo mapping, server sender, client destination and any listener. Verify the declared RemoteEvent sends the hitter a world Vector3 or normalized Vector2 on server confirmation. Prove the event or tag excludes misses, or that the payload reports actual damage after mitigation and the client requires finite positive damage and any hit flag to be true. Stop without edits and report missing evidence if uncertain or unsupported.
+
+Only then use the exact printed install command for one new A2HitstopLight.client.luau. Never overwrite files or create an example. Skip installation if already verified. Run the printed verify command. Return the relative client path, confirmation evidence, source verification result and exact verify and undo commands. List Play checks for a miss, a hit and reduced motion separately as untested.</pre>
+</section>
 <section id="find-my-edit" aria-labelledby="find-my-edit-title">
 <img width="56" height="56" src="assets/sign.webp" alt="">
 <div class="task"><h2 id="find-my-edit-title">Find my missing Git edit</h2><p>Which checkout has the fix, and would it overwrite my work?</p>
@@ -103,6 +119,7 @@ In a private local view only, show affected paths, changes and first differing l
 </main>
 <script>
 if(location.protocol==='file:'){
+  document.querySelector('#hitstop-light .example').href='hitstop-light/index.html#demo';
   for(const a of document.querySelectorAll('section a[href$="/"]')) a.href+='index.html';
 }
 for(const task of document.querySelectorAll('section')){
@@ -114,7 +131,7 @@ for(const task of document.querySelectorAll('section')){
       raw.hidden=true;
       button.textContent='Copied';
       setTimeout(()=>{button.textContent='Copy'},2200);
-      status.textContent=task.id==='compare-roblox-saves'?'Copied. Use an offline agent that keeps file data local.':'Copied. Paste into your open project.';
+      status.textContent=task.id==='hitstop-light'?'Copied. Paste into a coding agent with your Rojo project open.':task.id==='compare-roblox-saves'?'Copied. Use an offline agent that keeps file data local.':'Copied. Paste into your open project.';
     }catch{
       button.textContent='Copy';
       raw.hidden=false;

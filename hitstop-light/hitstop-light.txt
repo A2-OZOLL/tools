@@ -1,0 +1,10 @@
+Add Hitstop Light to my open Roblox Rojo project. Give confirmed hits a 150 ms marker hold at full power. Leave movement, damage and game logic alone.
+
+Review the complete Python helper as text first, including its generated client. Use a supplied copy or get only this public file, keeping it outside my project for undo.
+https://raw.githubusercontent.com/A2-OZOLL/tools/main/hitstop-light/Hitstop.txt
+
+Keep game data local. No uploads, further network access, dependency installs, project code execution, Studio, sync or publishing. From the intended project run python -ISB "../Hitstop.txt" plan . with local Python 3.9+ using the actual saved path.
+
+Before applying anything, inspect the Rojo mapping, server sender, client destination and any listener. Verify the declared RemoteEvent sends the hitter a world Vector3 or normalized Vector2 on server confirmation. Prove the event or tag excludes misses, or that the payload reports actual damage after mitigation and the client requires finite positive damage and any hit flag to be true. Stop without edits and report missing evidence if uncertain or unsupported.
+
+Only then use the exact printed install command for one new A2HitstopLight.client.luau. Never overwrite files or create an example. Skip installation if already verified. Run the printed verify command. Return the relative client path, confirmation evidence, source verification result and exact verify and undo commands. List Play checks for a miss, a hit and reduced motion separately as untested.

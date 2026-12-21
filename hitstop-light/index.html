@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0c0e">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'sha256-260bAtZRo6swcNRA25/Z/b8sexDMhbyUUkZfmi1zv9Y='; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Hitstop Light for Roblox · A2-OZOLL</title>
+<meta name="description" content="Try a 150 ms hit marker with unchanged damage, a miss and reduced motion. Add one reversible client script to a supported Roblox Rojo project.">
+<link rel="canonical" href="https://a2-ozoll.github.io/tools/hitstop-light/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="A2-OZOLL">
+<meta property="og:title" content="Hitstop Light for Roblox · A2-OZOLL">
+<meta property="og:description" content="Try a 150 ms hit marker with unchanged damage, a miss and reduced motion. Add one reversible client script to a supported Roblox Rojo project.">
+<meta property="og:url" content="https://a2-ozoll.github.io/tools/hitstop-light/">
+<meta property="og:image" content="https://a2-ozoll.github.io/tools/assets/hitstop-light.png">
+<meta property="og:image:secure_url" content="https://a2-ozoll.github.io/tools/assets/hitstop-light.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Hitstop Light. A diamond holds on the yellow practice target for 150 ms. Damage stays the same.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Hitstop Light for Roblox · A2-OZOLL">
+<meta name="twitter:description" content="Try a 150 ms hit marker with unchanged damage, a miss and reduced motion. Add one reversible client script to a supported Roblox Rojo project.">
+<meta name="twitter:image" content="https://a2-ozoll.github.io/tools/assets/hitstop-light.png">
+<meta name="twitter:image:alt" content="Hitstop Light. A diamond holds on the yellow practice target for 150 ms. Damage stays the same.">
+<link rel="icon" href="../assets/monogram.webp">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100svh;background:radial-gradient(ellipse 680px 510px at 50% 8%,#1c1e23,transparent),#0b0c0e;color:#f6f6f8;color-scheme:dark;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(100% - 40px,660px);margin:auto;padding:18px 0 40px}
+nav,header,.scores,.scores div,.controls,label,.links{display:flex;align-items:center}
+nav,header,.scores{justify-content:space-between}
+nav{margin-bottom:22px}
+a,summary{font-size:15px;color:#e0e1e6;text-underline-offset:4px;text-decoration-color:#888992;cursor:pointer;min-height:44px;padding:11px 0}
+nav a{text-decoration:none}
+nav a:hover,summary:hover{text-decoration:underline}
+:focus-visible{outline:2px solid #fff;outline-offset:4px}
+h1,h2,p{margin:0}
+h1,h2{font-weight:600;letter-spacing:-.045em;line-height:1.15}
+h1{font-size:clamp(29px,7.4vw,44px)}
+h2{font-size:23px}
+p{color:#c3c4cc}
+.intro{margin-top:11px;font-size:18px;max-width:560px;text-wrap:pretty}
+.intro b{color:white;font-weight:600;white-space:nowrap}
+button{border:none;background:#f3f3f5;color:#111215;border-radius:10px;font:600 16px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:46px;padding:10px 18px;cursor:pointer}
+button{-webkit-tap-highlight-color:transparent}
+button:hover{filter:brightness(1.08)}
+button:active{filter:brightness(.9)}
+#copy{min-width:136px}
+#copy-note:not(:empty),#system{color:#d5e2f4;font-size:14px;margin:12px 0}
+#practice,#fallback{margin:22px 0 20px}
+.stage{position:relative;isolation:isolate;overflow:hidden;border-radius:14px;background:#1e3760}
+canvas{display:block;width:100%;aspect-ratio:1.94;height:auto}
+.scores{position:absolute;inset:0 0 auto;gap:8px;padding:12px 18px;color:#deecff;font-size:15px;pointer-events:none;background:linear-gradient(#0b1839a8,#0b183980 62%,transparent);text-shadow:0 1px 3px #08142b}
+.scores div{gap:10px}
+.scores strong{font-size:17px;text-align:right;color:white;font-weight:650;font-variant-numeric:tabular-nums}
+.controls{margin:14px 0 10px;gap:12px}
+.controls button{flex:1;letter-spacing:.04em;font-weight:700;min-height:48px}
+#hit{background:#ffdf32;color:#10172b}
+#miss{background:#1b2943;color:#bcdcff;border:1px solid #5177ac}
+label{min-height:44px;justify-content:center;gap:9px;cursor:pointer;line-height:1.2;font-size:15px;padding-left:10px}
+#reduce{margin:0;appearance:none;width:39px;height:23px;flex:none;border:1px solid #898e9c;background:#272b33;border-radius:20px;cursor:pointer}
+#reduce:before{content:"";display:block;border-radius:50%;background:#ececf1;width:15px;height:15px;margin:3px}
+#reduce:checked{background:#badaff;border-color:#badaff}
+#reduce:checked:before{margin-left:19px;background:#10213c}
+label:has(:disabled),#reduce:disabled{cursor:default}
+#result{font-size:15px;line-height:1.42;color:#e3e5ea;font-variant-numeric:tabular-nums}
+.use{border-top:1px solid #ffffff28;padding-top:21px}
+.use p{font-size:15px;margin:9px 0 2px;text-wrap:pretty}
+.links{gap:22px;margin-bottom:6px}
+details{border-top:1px solid #ffffff20}
+details p:last-child{padding-bottom:15px}
+pre{padding:14px;max-height:46vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #50535c;border-radius:10px;color:#f1f1f5;user-select:text;font:14px/1.55 Consolas,monospace;margin:4px 0 16px}
+@media(max-width:540px){
+ main{width:calc(100% - 36px);padding:8px 0 26px}
+ nav{margin-bottom:13px}nav img{width:100px}
+ .intro{font-size:16px;line-height:1.45;margin-top:9px}
+ #copy{min-width:114px;font-size:14px;padding:10px 12px;min-height:44px}
+ #practice,#fallback{margin:16px 0}
+ .stage{border-radius:11px}
+ canvas{aspect-ratio:1.68}
+ .scores{padding:9px 12px;font-size:13px}
+ .scores div{gap:6px}
+ .scores strong{font-size:14px}
+ .controls{gap:8px;margin:11px 0 7px}
+ .controls button{padding:10px 6px;font-size:15px}
+ label{font-size:14px;gap:6px;padding-left:5px}
+ label span{max-width:62px}
+ #result{font-size:14px}
+ .use{padding-top:17px}
+ .use h2{font-size:21px}
+ .use p{font-size:15px;margin-top:8px}
+}
+@media(max-width:359px){
+ main{width:calc(100% - 28px)}
+ nav{margin-bottom:8px}
+ nav a{font-size:14px}
+ #copy{min-width:105px;padding:9px 10px;font-size:13px}
+ h1{font-size:27px}
+ .scores{font-size:12px;padding:7px 10px}
+ .scores strong{font-size:13px}
+ .intro{font-size:15px}
+ label{font-size:13px}
+ .controls{gap:7px}
+ #result{font-size:13px}
+ .links{gap:17px}
+}
+@media(forced-colors:active){#reduce{appearance:auto}#reduce:before{display:none}button{border:1px solid ButtonText}}
+</style>
+</head>
+<body>
+<main id="demo">
+<nav aria-label="Tools"><img src="../assets/name.svg" width="112" alt="A2-OZOLL"><a id="back" href="../">← All five tools</a></nav>
+<header><h1>Hitstop Light</h1><button id="copy" type="button" hidden>Copy prompt</button></header>
+<p id="copy-note" role="status"></p>
+<p class="intro">On a confirmed Roblox hit, the diamond holds for <b>150 ms</b>. Movement and damage keep going.</p>
+<section id="practice" aria-label="Browser demo" hidden>
+<div class="stage">
+<canvas id="canvas" aria-hidden="true" width="640" height="340"></canvas>
+<div class="scores"><div>No effect <strong id="before">100 HP</strong></div><div>With effect <strong id="after">100 HP</strong></div></div>
+</div>
+<div class="controls">
+<button id="hit" type="button">HIT</button>
+<button id="miss" type="button">MISS</button>
+<label for="reduce"><input type="checkbox" role="switch" id="reduce"><span>Reduced motion</span></label>
+</div>
+<p id="result" role="status" aria-atomic="true"></p>
+<p id="system" hidden>Reduced motion is on in your system settings.</p>
+</section>
+<p id="fallback">Enable JavaScript for the browser demo. In the example, one hit deals 7 damage either way. A miss deals 0 and adds no burst. Reduced motion shows four fading marks.</p>
+<section class="use" aria-labelledby="install">
+<h2 id="install">Add it to your game</h2>
+<p>Give the prompt to a coding agent with your Rojo project open. It checks who gets the hit confirmation before adding one client script, then gives you a way to undo it.</p>
+<div class="links"><a href="hitstop-light.txt" type="text/plain">Plain text ↗</a><a href="https://github.com/A2-OZOLL/tools/blob/main/hitstop-light/Hitstop.txt">Review Hitstop.txt ↗</a></div>
+<details id="instructions"><summary>Read the prompt</summary><p id="manual" hidden>Use your device’s Copy command on the selected text.</p><pre id="request" tabindex="0">Add Hitstop Light to my open Roblox Rojo project. Give confirmed hits a 150 ms marker hold at full power. Leave movement, damage and game logic alone.
+
+Review the complete Python helper as text first, including its generated client. Use a supplied copy or get only this public file, keeping it outside my project for undo.
+https://raw.githubusercontent.com/A2-OZOLL/tools/main/hitstop-light/Hitstop.txt
+
+Keep game data local. No uploads, further network access, dependency installs, project code execution, Studio, sync or publishing. From the intended project run python -ISB "../Hitstop.txt" plan . with local Python 3.9+ using the actual saved path.
+
+Before applying anything, inspect the Rojo mapping, server sender, client destination and any listener. Verify the declared RemoteEvent sends the hitter a world Vector3 or normalized Vector2 on server confirmation. Prove the event or tag excludes misses, or that the payload reports actual damage after mitigation and the client requires finite positive damage and any hit flag to be true. Stop without edits and report missing evidence if uncertain or unsupported.
+
+Only then use the exact printed install command for one new A2HitstopLight.client.luau. Never overwrite files or create an example. Skip installation if already verified. Run the printed verify command. Return the relative client path, confirmation evidence, source verification result and exact verify and undo commands. List Play checks for a miss, a hit and reduced motion separately as untested.</pre></details>
+<details><summary>What does my project need?</summary>
+<p>Local Python 3.9+, one JSON Rojo place, a mapped StarterPlayerScripts folder and a declared RemoteEvent in ReplicatedStorage. The server must send the hitter a confirmed contact point, either a world Vector3 or a normalized Vector2.</p>
+<p>The helper supports dedicated hit events, hit tags and actual damage on DamageDealt or DamageConfirmed. If the sender, recipient or client folder is unclear, the agent should stop without edits.</p>
+<p>Keep the reviewed helper and the printed undo command. Undo removes only its unchanged client at the original path. You’ll need to rebuild or sync locally to see source changes in the game.</p>
+</details>
+<details><summary>How does the demo work?</summary>
+<p>This browser illustration moves a practice target so you can see the marker stay at the point of contact. HIT and MISS stand in for server decisions. Both health totals use the same damage, up to 7 per hit.</p>
+<p>At full power, the marker holds for 150 ms, then spins away. The burst clears by 480 ms. A miss adds nothing, even during an earlier burst. Reduced motion gives four marks that fade in 220 ms without a diamond.</p>
+<p>The browser never runs the Python helper or your game. Source verification and an in-game Play test are separate checks.</p>
+</details>
+</section>
+</main>
+<script>(() => {
+'use strict';
+// The full-power branch of Hitstop Light. Positions are fractions of the viewport.
+// Draw the contact in screen space, independently of the practice target and damage.
+const ink='#070B19', white='#FFF9E6', gold='#FFDF32';
+const {sin,cos,PI,abs,max,min}=Math;
+const direction=r=>({dx:cos(r),dy:sin(r),r});
+const arms=Array.from({length:11},(_,i)=>({
+  ...direction(i*2*PI/11-1.18+.17*sin(i*4)),
+  len:132+64*cos(i*2.78)+((i===0||i===6)?78:0)
+}));
+const cuts=Array.from({length:21},(_,i)=>{
+  const base=i<12?i:i<18?(i-12)*2:1+(i-18)*4;
+  const r=(base+.09*sin(base*27))*PI/6+(i>=12?.045+.1*(.5+.5*cos(i*13)):0);
+  return {...direction(r),bias:.15*sin(i*93),width:i>=12?2:8+5*cos(i*7),
+    color:i>=12?white:i%3===0?gold:ink};
+});
+const chips=Array.from({length:8},(_,j)=>{
+  const i=Math.floor(j*26/8);
+  return {...direction(i*PI/13+.07*cos(i*25)),offset:155+65*sin(i*31),
+    speed:220+90*cos(i*8),size:8+4*cos(i*13),color:j%2===0?gold:white};
+});
+function contact(ctx,w,h,u,v,age,reduced){
+  const hold=reduced?0:150, duration=reduced?220:480;
+  if(age<0 || age>=duration || !w || !h) return;
+  const x=u*w,y=v*h,s=min(w/1100,h/720);
+  const t=max(0,(age-hold)/(duration-hold)), alpha=(1-t)**1.6;
+  function bar(cx,cy,width,height,angle,color,opacity){
+    const bw=max(width,1), bh=max(height,1);
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(angle);
+    ctx.fillStyle=color;
+    ctx.globalAlpha=opacity*alpha;
+    ctx.fillRect(-bw/2,-bh/2,bw,bh);
+    ctx.restore();
+  }
+  if(reduced){
+    for(let i=0;i<4;i++){
+      const r=PI*(.25+.5*i);
+      bar(x+cos(r)*39*s,y+sin(r)*39*s,23*s,5*s,r,white,.85);
+    }
+    return;
+  }
+  bar(w/2,h/2,w,h,0,ink,.22);
+  function ring(diameter,width,color,opacity){
+    ctx.save();
+    ctx.lineWidth=width*s;
+    ctx.strokeStyle=color;
+    ctx.globalAlpha=opacity*alpha;
+    ctx.beginPath();
+    ctx.arc(x,y,diameter*s/2,0,2*PI);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ring(262+405*t,8,ink,.94);
+  ring(252+405*t,4,white,.96);
+  ring(321+525*t,2,gold,.8);
+  for(const c of cuts){
+    const edge=min((c.dx>=0?w-x:x)/max(.001,abs(c.dx)),(c.dy>=0?h-y:y)/max(.001,abs(c.dy)));
+    const tip=min(edge*.94,max(130*s,edge*(.45+c.bias)));
+    const len=edge-tip+24*s, shift=min(t*255*s,len*.98), d=tip+(len+shift)/2;
+    bar(x+c.dx*d,y+c.dy*d,len-shift,c.width*s,c.r,c.color,.96);
+  }
+  for(const c of chips){
+    const d=(c.offset+t*c.speed)*s;
+    bar(x+c.dx*d,y+c.dy*d,c.size*s*1.7,c.size*s,c.r+(38+155*t)*PI/180,c.color,1);
+  }
+  function layer(scale,color){
+    const f=s*(1+.45*t)*scale;
+    for(const ray of arms){
+      const len=ray.len*f;
+      function stroke(ratio,width){
+        const d=len*ratio/2;
+        bar(x+ray.dx*d,y+ray.dy*d,len*ratio,width*f,ray.r,color,1);
+      }
+      if(ray.len>80)stroke(1,8);
+      if(ray.len>120)stroke(.62,24.95);
+      if(ray.len>180)stroke(.43,42.8);
+    }
+    bar(x,y,107*f,107*f,33*PI/180,color,1);
+  }
+  layer(1.12,ink);
+  layer(1,gold);
+  layer(.74,white);
+  const elapsed=max(0,age-hold);
+  if(elapsed>=280)return;
+  const k=elapsed/280,size=min(w,h),side=(.17+.15*k)*size;
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate((33+32*k)*PI/180);
+  ctx.lineWidth=max(1,size/280);
+  ctx.strokeStyle=gold;
+  ctx.globalAlpha=(1-k)**2;
+  ctx.strokeRect(-side/2,-side/2,side,side);
+  ctx.restore();
+}
+// A browser illustration of a practice plate. The plate glides so the contact
+// point can be seen holding still while the scene keeps moving.
+function range(ctx,w,h,u,miss){
+  const horizon=h*.77;
+  const rect=(x,y,a,b,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,a,b)};
+  function polygon(c,...points){
+    ctx.fillStyle=c;
+    ctx.beginPath();
+    for(let i=0;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);
+    ctx.closePath();ctx.fill();
+  }
+  function line(x,y,tx,ty,c,width){
+    ctx.beginPath();ctx.strokeStyle=c;ctx.lineWidth=width;
+    ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.stroke();
+  }
+  const wall=ctx.createLinearGradient(0,0,0,horizon);
+  wall.addColorStop(0,'#142B51');wall.addColorStop(1,'#335F9E');
+  rect(0,0,w,h,wall);
+  const unit=w/10;
+  for(let i=0;i<10;i++)line(i*unit,0,i*unit,horizon,'#79ADFB38',1);
+  for(let i=1;i<6;i++)line(0,horizon*i/6,w,horizon*i/6,'#79ADFB38',1);
+  rect(0,horizon,w,h-horizon,'#1C3761');
+  for(let i=-5;i<=5;i++)line(w/2+i*unit,horizon,w/2+i*unit*1.88,h,'#4174A9',1);
+  for(const f of [0,.054,.14])line(0,horizon+f*h,w,horizon+f*h,'#4979AD',1);
+  const size=.48*h, x=u*w-size*.5, y=h*.54-size*.5, a=size*.11, b=a*.45;
+  polygon('#0C1C3A9C',x-a,y+size+b,x+size,y+size,x+size*1.55,y+size+b*4,x+size*.41,y+size+b*4);
+  polygon(miss?'#142B5B':'#AD5C0A',x-a,y+size+b,x+size-a,y+size+b,x+size,y+size,x,y+size);
+  polygon(miss?'#203960':'#CB7A16',x-a,y+b,x,y,x,y+size,x-a,y+size+b);
+  const face=ctx.createLinearGradient(x,y,x+size,y+size);
+  face.addColorStop(0,miss?'#4169A2':'#FFE94F');
+  face.addColorStop(1,miss?'#243B73':'#FFCB16');
+  rect(x,y,size,size,face);
+  rect(x,y,size,size*.018,miss?'#7FB9F9':'#FFF8BC');
+  rect(x,y,size*.018,size,miss?'#5999DA':'#FFF19A');
+  // A dark inset keeps the four reduced-motion strokes readable on a phone.
+  const cx=u*w,cy=h*.54;
+  function disc(r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(cx,cy,r*size,0,PI*2);ctx.fill()}
+  disc(.233,miss?'#192F50':'#D6940F');
+  disc(.211,'#132745');
+  disc(.048,miss?'#88CCFF':gold);
+  for(const i of [.105,.895])for(const j of [.105,.895]){
+    rect(x+size*i-1.5,y+size*j-1.5,3,3,miss?'#2A4576':'#C58816');
+  }
+}
+const byId=id=>document.getElementById(id);
+if(location.protocol==='file:')byId('back').href='../index.html';
+const copy=byId('copy'),prompt=byId('request'),note=byId('copy-note');
+let copyAttempt=0;
+copy.hidden=false;
+copy.onclick=async()=>{
+  const id=++copyAttempt;
+  try{
+    await navigator.clipboard.writeText(prompt.textContent);
+    if(id!==copyAttempt)return;
+    copy.textContent='Copied';
+    byId('manual').hidden=true;
+    note.textContent='Paste into a coding agent with your Rojo project open.';
+    setTimeout(()=>{if(id===copyAttempt)copy.textContent='Copy prompt'},2200);
+  }catch{
+    if(id!==copyAttempt)return;
+    copy.textContent='Copy prompt';
+    note.textContent='Use Copy on the selected prompt.';
+    byId('instructions').open=true;
+    byId('manual').hidden=false;
+    prompt.focus({preventScroll:true});
+    const range=document.createRange(), selection=getSelection();
+    range.selectNodeContents(prompt);
+    selection.removeAllRanges();selection.addRange(range);
+    prompt.scrollIntoView({block:'nearest'});
+  }
+};
+
+const canvas=byId('canvas'),ctx=canvas.getContext('2d');
+if(!ctx)return;
+const motion=matchMedia('(prefers-reduced-motion: reduce)');
+const reduce=byId('reduce'),result=byId('result');
+let manual=false, effect=null, motionStart=null, from=.5, directionSign=1;
+let frame=0, before=100, after=100, missed=false;
+function position(now){
+  if(motionStart===null)return .5;
+  const t=min(1,max(0,(now-motionStart)/850));
+  return .5+(from-.5)*(1-t)+directionSign*.12*sin(t*PI);
+}
+function render(){
+  cancelAnimationFrame(frame);
+  const now=performance.now(),w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h)return;
+  const dpr=min(3,window.devicePixelRatio||1);
+  const pw=Math.round(w*dpr),ph=Math.round(h*dpr);
+  if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}
+  ctx.setTransform(pw/w,0,0,ph/h,0,0);
+  if(motionStart!==null && now-motionStart>=850)motionStart=null;
+  range(ctx,w,h,position(now),missed);
+  if(effect){
+    const age=now-effect.start;
+    if(age>=(effect.reduced?220:480))effect=null;
+    else contact(ctx,w,h,effect.u,.54,age,effect.reduced);
+  }
+  if(effect||motionStart!==null)frame=requestAnimationFrame(render);
+}
+function preference(){
+  reduce.checked=manual||motion.matches;
+  reduce.disabled=motion.matches;
+  byId('system').hidden=!motion.matches;
+  if(reduce.checked){
+    motionStart=null;
+    if(!effect?.reduced)effect=null;
+  }
+  result.textContent=reduce.checked?'Next hit shows four marks with no hold.':'Browser demo · Tap HIT or MISS to compare damage.';
+  render();
+}
+// Both totals consume the same practice damage. The visual is an observer.
+function shot(hit){
+  if(before===0){before=100;after=100}
+  const amount=hit?min(before,7):0;
+  before-=amount;after-=amount;
+  byId('before').textContent=before+' HP';
+  byId('after').textContent=after+' HP';
+  const now=performance.now(),u=position(now);
+  const reduced=motion.matches||reduce.checked;
+  missed=!hit;
+  if(!reduced){
+    from=u;motionStart=now;
+    directionSign=u>.501?-1:1;
+  }
+  // A miss sends a position too. It cannot start or restart a burst.
+  if(hit===true && Number.isFinite(amount) && amount>0){
+    effect={start:now,u,reduced};
+    result.textContent=amount+' damage in both. '+(reduced?'Four marks, no hold.':'Diamond held for 150 ms.');
+  }else{
+    result.textContent='0 damage in both. No new burst.';
+  }
+  if(!before)result.textContent+=' Next tap resets HP.';
+  render();
+}
+byId('hit').onclick=()=>shot(true);
+byId('miss').onclick=()=>shot(false);
+reduce.onchange=()=>{manual=reduce.checked;preference()};
+motion.addEventListener('change',preference);
+window.addEventListener('resize',render);
+window.addEventListener('pageshow',render);
+window.addEventListener('pagehide',()=>{cancelAnimationFrame(frame);motionStart=effect=null});
+byId('practice').hidden=false;
+byId('fallback').hidden=true;
+preference();
+})();</script>
+</body>
+</html>
