@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0c0e">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'sha256-TyZfzhq9Ok66SlstazCnuJ2H8kd7pDxNv9Jde+POfao='; script-src 'sha256-ORioplGlXS1hZwkqRbWE5yXjM3dupvGrK8Z8k5dieSU='; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'sha256-WuxZ2olQDk5NTNs84HJL0AoLYvO9QjJOjfxAPzE1KOc='; script-src 'sha256-IWrjN76ieeROh+Xztg4AkvQfkUMYgiQkzoEstybJSJg='; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Find My Edit · A2-OZOLL</title>
-<meta name="description" content="Find a committed edit after a chat folder closes. Try a phrase or filename, then check your local Git branches without changing files.">
+<meta name="description" content="Find a committed edit after a chat folder closes. Start with changed files or follow a phrase or filename through local Git history.">
 <link rel="canonical" href="https://a2-ozoll.github.io/tools/find-my-edit/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="A2-OZOLL">
 <meta property="og:title" content="Find My Edit · A2-OZOLL">
-<meta property="og:description" content="Find a committed edit after a chat folder closes. Try a phrase or filename, then check your local Git branches without changing files.">
+<meta property="og:description" content="Find a committed edit after a chat folder closes. Start with changed files or follow a phrase or filename through local Git history.">
 <meta property="og:url" content="https://a2-ozoll.github.io/tools/find-my-edit/">
 <meta property="og:image" content="https://a2-ozoll.github.io/tools/assets/find-my-edit.png">
 <meta property="og:image:secure_url" content="https://a2-ozoll.github.io/tools/assets/find-my-edit.png">
@@ -22,7 +22,7 @@
 <meta property="og:image:alt" content="Find My Edit — Which Git checkout has the fix?">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Find My Edit · A2-OZOLL">
-<meta name="twitter:description" content="Find a committed edit after a chat folder closes. Try a phrase or filename, then check your local Git branches without changing files.">
+<meta name="twitter:description" content="Find a committed edit after a chat folder closes. Start with changed files or follow a phrase or filename through local Git history.">
 <meta name="twitter:image" content="https://a2-ozoll.github.io/tools/assets/find-my-edit.png">
 <meta name="twitter:image:alt" content="Find My Edit — Which Git checkout has the fix?">
 
@@ -56,13 +56,23 @@ p{color:var(--sub);text-wrap:pretty}
 section{border-top:1px solid var(--edge);margin-top:22px;padding-top:20px}
 .eyebrow{font-size:14px;color:#b7bac6;margin-bottom:8px}
 .setup{margin-top:10px}
-#choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
-#choices button{border:1px solid #555a65;color:#f4f4f6;background:#ffffff04;font-size:18px;letter-spacing:-.018em;padding:13px 15px;text-align:left}
-#choices span{display:block;margin-bottom:4px;font-size:14px;letter-spacing:0;font-weight:400;color:#bfc3ce}
+#choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+#choices button{border:1px solid #555a65;color:#f4f4f6;background:#ffffff04;font-size:16px;letter-spacing:-.018em;padding:10px}
+#choices #discover{grid-column:1/-1;color:var(--blue);border-color:#678da5}
+#discover::after{content:"↓";margin-left:10px}
+#discover[aria-expanded=true]::after{content:"↑"}
 #choices button:hover{border-color:#9da3b1}
-#choices [aria-pressed=true]{background:#193044;border-color:var(--blue)}
-#choices [aria-pressed=true] span{color:var(--blue)}
-#answer{margin-top:24px}
+#choices [aria-pressed=true],#choices #discover[aria-expanded=true]{background:#193044;border-color:var(--blue)}
+#candidates,#answer{margin-top:20px;scroll-margin-block:12px 18px}
+#candidates h3{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:9px}
+#candidates small{font-size:14px;font-weight:400;color:var(--sub);letter-spacing:0}
+#candidates button{display:grid;grid-template-columns:1fr auto;gap:3px 6px;align-items:center;width:100%;border-top:1px solid var(--edge);border-radius:0;background:none;color:inherit;text-align:left;padding:12px 0}
+#candidates button:hover,#candidates button[aria-expanded=true]{background:#ffffff08}
+#candidates button code+code{font-size:14px;font-weight:400;color:var(--sub)}
+#candidates button span{font-size:14px;color:var(--blue);font-weight:500}
+#candidates button small{justify-self:end;font-size:13px;color:var(--sub);font-weight:400}
+#mode-note{font-size:15px;margin-top:4px;scroll-margin-bottom:18px}
+#answer:focus{outline:none}
 code{font: .94em/1.4 ui-monospace,Consolas,monospace;letter-spacing:0;overflow-wrap:anywhere}
 h3 code{color:var(--blue);font-weight:600}
 .path{margin-top:3px}
@@ -97,10 +107,11 @@ footer{margin-top:14px;border-top:1px solid var(--edge);padding-top:16px;font-si
  section{margin-top:17px;padding-top:16px}
  .eyebrow{margin-bottom:7px;font-size:13px}
  .setup{font-size:14px;margin-top:8px}
- #choices{gap:9px;margin-top:13px}
- #choices button{font-size:16px;padding:11px 12px}
- #choices span{font-size:13px}
- #answer{margin-top:19px}
+ #choices{gap:7px;margin-top:12px}
+ #choices button{min-height:44px;font-size:15px;padding:9px 4px}
+ #answer,#candidates{margin-top:15px}
+ #candidates button{font-size:15px;padding:10px 0}
+ #candidates small,#candidates button code+code{font-size:13px}
  h3{font-size:21px}
  .path{font-size:15px}
  ol{margin:14px 0 16px}
@@ -121,8 +132,10 @@ footer{margin-top:14px;border-top:1px solid var(--edge);padding-top:16px;font-si
  h2{font-size:21px}
  #copy{font-size:13px;padding:8px 10px}
  .intro{font-size:14px}
- #choices button{font-size:14px;padding:10px 9px}
- #choices span,.setup{font-size:13px}
+ #choices button{font-size:14px}
+ .setup,#candidates button span{font-size:13px}
+ #candidates{scroll-margin-bottom:10px}
+ #candidates button{padding:8px 0}
  li div{gap:7px}
  .path{font-size:14px}
  li p{font-size:13px}
@@ -143,23 +156,30 @@ footer{margin-top:14px;border-top:1px solid var(--edge);padding-top:16px;font-si
 <p id="copy-status" role="status"></p>
 <section aria-labelledby="story">
 <p class="eyebrow">Fictional Git example</p>
-<h2 id="story">The chat folder closed.<br>Where did “Resume run” go?</h2>
-<p class="setup">The open folder has no match. Try a local branch.</p>
-<div id="choices" role="group" aria-label="Search the fictional branch by phrase or filename" hidden>
-<button type="button" id="phrase" aria-pressed="false" aria-controls="answer"><span>Find by phrase</span>“Resume run”</button>
-<button type="button" id="file" aria-pressed="false" aria-controls="answer"><span>Find by filename</span>Player menu.lua</button>
+<h2 id="story">The other chat finished.<br>Why didn’t my button change?</h2>
+<p class="setup">The folder closed. I forgot the text and filename.</p>
+<div id="choices" role="group" aria-label="Explore the fictional branch" hidden>
+<button type="button" id="discover" aria-expanded="false" aria-controls="candidates">Show changed files</button>
+<button type="button" id="phrase" aria-pressed="false" aria-controls="answer">Find by phrase</button>
+<button type="button" id="file" aria-pressed="false" aria-controls="answer">Find by filename</button>
+</div>
+<div id="candidates" hidden>
+<h3><code>chat/resume</code><small>2 files · No checkout</small></h3>
+<button type="button" id="menu" aria-controls="answer"><code>app/Player menu.lua</code><code>b5aa634bc3bb</code><span>Trace the button text →</span><small>Latest file edit</small></button>
+<button type="button" id="mode" aria-expanded="false" aria-controls="mode-note"><code>mode.txt</code><code>fab32320756a</code><span>What changed?</span><small>Branch tip</small></button>
+<p id="mode-note" hidden>The tip added only <code>mode.txt</code>. To find the button, trace the menu’s history.</p>
 </div>
 <p id="announce" class="sr" role="status" aria-atomic="true"></p>
-<div id="answer">
-<h3>Found on <code>chat/resume</code></h3>
+<div id="answer" role="region" tabindex="-1" aria-labelledby="found">
+<h3 id="found">Found on <code>chat/resume</code></h3>
 <p class="path"><code>app/Player menu.lua</code><span id="line"></span></p>
 <ol aria-label="Commit history, oldest first">
 <li id="origin"><div><strong>Phrase edit</strong><code>141ca7e52fe5</code></div><p>Line 1 changed from “Start” to “Resume run”.</p></li>
 <li id="latest"><div><strong>Latest file edit</strong><code>b5aa634bc3bb</code></div><p>Only the subtitle on line 2 changed to “Welcome back”.</p></li>
 <li id="tip"><div><strong>Branch tip</strong><code>fab32320756a</code></div><p>Added <code>mode.txt</code>. The menu stayed the same.</p></li>
 </ol>
-<h3 class="safe">Keep your local subtitle</h3>
-<p>On <code>main</code>, line 2 says “Main menu” in the staged copy and “Local menu” in the working file. Compare line 1 against both. Restoring the whole file would overwrite your subtitle.</p>
+<h3 class="safe">Keep both local subtitles</h3>
+<p>On <code>main</code>, line 2 says “Main menu” in the staged copy and “Local menu” in the working file. Compare line 1 with both versions. Restoring the whole file would overwrite local work.</p>
 </div>
 </section>
 <section id="guide" aria-labelledby="use">
@@ -211,9 +231,32 @@ Source for reference only. Do not fetch it. https://github.com/A2-OZOLL/tools/bl
     }
   };
 
-  // Two views of one fictional, committed history. No project access.
+  // Explore one fixed example. Nothing reads the visitor's project.
   const answer=el('answer'), phrase=el('phrase'),file=el('file');
+  const discover=el('discover'),candidates=el('candidates'),mode=el('mode');
+  function list(open){
+    discover.setAttribute('aria-expanded',String(open));
+    discover.textContent=open?'Hide changed files':'Show changed files';
+    candidates.hidden=!open;
+    mode.setAttribute('aria-expanded','false');
+    el('mode-note').hidden=true;
+  }
+  discover.onclick=()=>{
+    list(candidates.hidden);
+    answer.hidden=true;
+    phrase.setAttribute('aria-pressed','false');
+    file.setAttribute('aria-pressed','false');
+    el('announce').textContent=candidates.hidden?'':'Two changed files on chat/resume without a checkout. Choose a file to inspect.';
+    if(!candidates.hidden)candidates.scrollIntoView({block:'nearest'});
+  };
+  mode.onclick=()=>{
+    const note=el('mode-note');
+    note.hidden=!note.hidden;
+    mode.setAttribute('aria-expanded',String(!note.hidden));
+    if(!note.hidden)note.scrollIntoView({block:'nearest'});
+  };
   function reveal(byPhrase){
+    list(false);
     phrase.setAttribute('aria-pressed',String(byPhrase));
     file.setAttribute('aria-pressed',String(!byPhrase));
     el('origin').classList.toggle('match',byPhrase);
@@ -224,9 +267,14 @@ Source for reference only. Do not fetch it. https://github.com/A2-OZOLL/tools/bl
     el('announce').textContent='Found on chat/resume. '+el('line').parentElement.textContent+
       '. '+selected.querySelector('code').textContent+'. '+selected.querySelector('p').textContent+
       ' Compare both local versions before copying.';
+    answer.scrollIntoView({block:'nearest'});
   }
   phrase.onclick=()=>reveal(true);
   file.onclick=()=>reveal(false);
+  el('menu').onclick=()=>{
+    reveal(true);
+    answer.focus({preventScroll:true});
+  };
   answer.hidden=true;
   el('choices').hidden=false;
 })();</script>
