@@ -144,7 +144,9 @@ html:has(#demo:target) { scroll-behavior:auto }
       <summary>Read test</summary>
       <p id="retry-text" tabindex="0"><span id="retry-task">Test my one-time Roblox unlock in a disposable offline copy with synthetic profiles. Review local source first. No edits outside that copy, installs, network, uploads, Studio, accounts, real saves or purchases. If unsafe, unclear, missing a runner or dependent on live services, stop with UNVERIFIED and the blocker.
 
-Verify my ID, price P, debit, grant and actual pending keys in the writer and loader. Cite file and line. Run my code at P and 2P starting balances. As a control, deliver before saving, reload and replay the same ID. Then on a fresh profile save after debit before delivery. Restart from saved bytes through my real offline save/load, retry that ID once, deliver, save and reload. Repeat with the first write rejected, keeping the prior bytes.
+Verify the unlock ID, price P, debit, grant and any pending keys in the writer and loader. Cite file and line. At P and 2P use fresh profiles and the real handler’s normal success path as the control. Preserve write order and atomicity. Never bypass the handler or force delivery.
+
+Test a rejected first write with prior bytes intact. Interrupt after a saved debit before delivery only if that boundary exists. If atomic, test rejection and a lost acknowledgment after commit separately. For each case use the actual serializer and loader to reload from saved bytes, retry the same ID once through the handler and reload.
 
 Report attempted vs persisted debits and grants, final balance, pending order, inventory and receipt. Flag double charges, missing unlocks or duplicate grants. Mark untested paths and live disconnects UNVERIFIED.</span>
 
