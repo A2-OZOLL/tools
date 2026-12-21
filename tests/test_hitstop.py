@@ -137,6 +137,9 @@ end)
             ("hp -= math.floor(amount * (1 - shield))", "amount = amount,"),
             ("local used = math.floor(amount * (1 - shield))\n    hp -= used", "amount = amount,"),
             ("hp = hp - amount * (1 - shield)", "amount = amount,"),
+            ("local health = hp\n    health -= math.floor(amount * (1 - shield))", "amount = amount,"),
+            ("local target = {Health = hp}\n    target.Health = target.Health - amount * (1 - shield)", "amount = amount,"),
+            ("hp -= math.floor(amount * (1 - shield))\n    local stamina = 40\n    stamina -= amount", "amount = amount,"),
             ("hp -= math.floor(amount * (1 - shield))", "actualDamage = amount,"),
             ("hp -= math.floor(amount * (1 - shield))", "pad.Position, amount"),
         ):
@@ -161,6 +164,9 @@ end)
     def test_applied_damage_and_unrelated_calculations_remain_installable(self):
         original = self.sender.read_text()
         for calculation, reported in (
+            ("local shield = (hp < 80) and 1 or 0.5\n    hp -= amount\n    local stamina = 40\n    stamina -= math.floor(amount * (1 - shield))", "amount"),
+            ("local guard = 0.5\n    local bar = {MaxHealth = 100}\n    hp -= amount\n    bar.MaxHealth -= amount * (1 - guard)", "amount"),
+            ("local shield = 0.5\n    local target = {Health = hp}\n    local applied = math.floor(amount * (1 - shield))\n    target.Health -= applied", "applied"),
             ("local shield = 1\n    local used = math.floor(amount * (1 - shield))\n    hp -= used", "used"),
             ("local shield = 0.5\n    amount = math.floor(amount * (1 - shield))\n    hp -= amount", "amount"),
             ("local shield = 0.5\n    local before = hp\n    hp -= math.floor(amount * (1 - shield))\n    local lost = before - hp", "lost"),

@@ -359,7 +359,9 @@ def check_applied_damage(source, path, send_line, reported):
             return  # A later assignment can replace the reported value.
         if binding is None:
             match = re.fullmatch(r"("+DOTTED+r")\s*(?:-=|=\s*\1\s*-)\s*(.+)",line)
-            if not match:
+            # A second resource can use the same input. Only a deduction
+            # from an explicit hp/health slot can contradict this report.
+            if not match or match[1].rsplit(".",1)[-1].casefold() not in {"hp", "health"}:
                 continue
             deduction = i+1
             expr = match[2]
