@@ -154,6 +154,7 @@ Parse UTF-8 Roblox XML as data. Reject binary, empty, malformed or oversized fil
 
 In a private local view only, show affected paths, changes and first differing lines when known. Return only aggregate counts of scripts before and after, added, removed, changed and ambiguous paths. Mark incomplete checks unverified. A script comparison cannot establish gameplay effects or show map and UI property changes.</pre>
 </section>
+<p class="links"><a class="example" href="voice-matches/">Find my narrated video exports ↗</a></p>
 <footer><span>Save comparisons run locally. Your assistant may use credits.</span><a href="https://github.com/A2-OZOLL/tools">GitHub ↗</a></footer>
 </main>
 <script>
@@ -189,7 +190,7 @@ In a private local view only, show affected paths, changes and first differing l
 if(location.protocol==='file:'){
   document.getElementById('try-retry').href='rejoin-check/index.html#demo';
   document.querySelector('#hitstop-light .example').href='hitstop-light/index.html#demo';
-  for(const a of document.querySelectorAll('section a[href$="/"]')) a.href+='index.html';
+  for(const a of document.querySelectorAll('section a[href$="/"], a[href="voice-matches/"]')) a.href+='index.html';
 }
 for(const task of document.querySelectorAll('section')){
   const button=task.querySelector('button'), raw=task.querySelector('pre'), status=task.querySelector('[role=status]');

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0c0e">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Find my narrated video exports · A2-OZOLL</title>
+<meta name="description" content="Give a local coding assistant your videos and original voice takes. Find the exports with narration, copy confirmed matches and see when each take starts.">
+<link rel="canonical" href="https://a2-ozoll.github.io/tools/voice-matches/">
+<link rel="icon" href="../assets/monogram.webp">
+<link rel="alternate" type="text/plain" href="voice-matches.txt" title="Plain text prompt">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse 72% 65% at 50% 18%,#1c1e22,#0b0c0e 84%);color:#f5f5f6;min-height:100svh;color-scheme:dark;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:640px;margin:auto;padding:clamp(12px,4vw,42px) clamp(19px,5vw,36px) 36px}
+a{color:inherit;text-underline-offset:4px;text-decoration-color:#71737a;min-height:44px;display:inline-flex;align-items:center}
+a:hover{text-decoration-color:white}
+:focus-visible{outline:2px solid #e4ebff;outline-offset:4px}
+nav a{gap:10px;font-size:14px;text-decoration:none}
+nav a:hover{text-decoration:underline}
+h1,h2,p{margin:0}
+h1{margin:clamp(18px,4vw,34px) 0 10px;font-size:clamp(29px,7.8vw,44px);font-weight:620;letter-spacing:-.045em;line-height:1.08;text-wrap:balance}
+h2{margin:23px 0 6px;font-size:20px;line-height:1.25;letter-spacing:-.035em;font-weight:600}
+p{color:#c0c1c7}
+.actions{display:flex;align-items:center;gap:20px;margin-top:18px;font-size:15px}
+button{border:none;border-radius:10px;padding:10px 18px;background:#f3f3f4;color:#111215;font:600 15px/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:44px;cursor:pointer}
+button:hover{background:white}
+button:active{transform:translateY(1px)}
+#prompt{color:#f5f5f6;font-size:clamp(16px,3.9vw,18px);margin:14px 0 0;user-select:text;-webkit-user-select:text}
+#status{font-size:14px;margin-top:8px}
+#status:empty{margin:0}
+.note{font-size:14px;margin-top:14px;color:#b5b6be}
+strong{color:#f5f5f6;font-weight:600}
+@media(max-width:360px){body{font-size:15px}.actions{gap:15px}button{padding-inline:14px}}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="../" id="home"><img src="../assets/name.svg" alt="A2-OZOLL" width="97">All tools</a></nav>
+<h1>Which videos have my voiceover?</h1>
+<p>Open the folder with your videos and original voice takes in Codex or another local coding assistant. Paste this prompt.</p>
+<div class="actions">
+<button type="button" id="copy" hidden>Copy prompt</button>
+<a href="voice-matches.txt" type="text/plain">Plain text ↗</a>
+</div>
+<p id="status" role="status"></p>
+<p id="prompt" tabindex="0">In this folder I mixed up the narrated and old video exports. Match the actual sound in each video to the voice takes. Copy only confirmed matches into a new folder. Show which take starts when. Leave uncertain ones out. No installs, uploads or changes to originals.</p>
+<h2>One test with 24 shuffled videos</h2>
+<p>Codex picked <strong>all 12 narrated MP4s</strong> and skipped all 12 with effects alone. All 35 start times matched the cue sheet to the millisecond. The unused take among 36 MP3s stayed unmatched.</p>
+<p class="note">Results can vary. The takes need to play at the same speed in the videos. Use an assistant with local audio tools already installed and permission to copy files. This page never reads your files.</p>
+</main>
+<script>
+const button = document.getElementById('copy');
+const promptText = document.getElementById('prompt');
+const statusLine = document.getElementById('status');
+if (location.protocol === 'file:') document.getElementById('home').href = '../index.html';
+button.hidden = false;
+button.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(promptText.textContent);
+    statusLine.textContent = 'Copied. Paste into your coding assistant.';
+  } catch {
+    statusLine.textContent = 'Choose Copy on the selected text.';
+    promptText.focus({preventScroll:true});
+    const range = document.createRange();
+    range.selectNodeContents(promptText);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    promptText.scrollIntoView({block:'nearest'});
+  }
+});
+</script>
+</body>
+</html>
