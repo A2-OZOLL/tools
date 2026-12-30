@@ -6,25 +6,25 @@
 <meta name="theme-color" content="#0b0c0e">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Free tools for coding and Roblox · A2-OZOLL</title>
-<meta name="description" content="Five free tools. Try Hitstop Light, find a Git edit, trace a Roblox opening, check an interrupted purchase or compare saves in your browser.">
+<title>Free tools for chat, video, code and Roblox · A2-OZOLL</title>
+<meta name="description" content="Seven free prompts. Move a project to a fresh chat, match narrated videos, find a Git edit, compare saves, check unlocks, time a Roblox opening or add hit feedback.">
 <link rel="canonical" href="https://a2-ozoll.github.io/tools/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="A2-OZOLL">
-<meta property="og:title" content="Free tools for coding and Roblox · A2-OZOLL">
-<meta property="og:description" content="Five free tools. Try Hitstop Light, find a Git edit, trace a Roblox opening, check an interrupted purchase or compare saves in your browser.">
+<meta property="og:title" content="Free tools for chat, video, code and Roblox · A2-OZOLL">
+<meta property="og:description" content="Seven free prompts. Move a project to a fresh chat, match narrated videos, find a Git edit, compare saves, check unlocks, time a Roblox opening or add hit feedback.">
 <meta property="og:url" content="https://a2-ozoll.github.io/tools/">
 <meta property="og:image" content="https://a2-ozoll.github.io/tools/assets/tools.png">
 <meta property="og:image:secure_url" content="https://a2-ozoll.github.io/tools/assets/tools.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Five free tools — Find a Git edit, compare saves or add Roblox hit feedback.">
+<meta property="og:image:alt" content="Seven free prompts. Move a chat, match voice takes or check a Roblox game.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Free tools for coding and Roblox · A2-OZOLL">
-<meta name="twitter:description" content="Five free tools. Try Hitstop Light, find a Git edit, trace a Roblox opening, check an interrupted purchase or compare saves in your browser.">
+<meta name="twitter:title" content="Free tools for chat, video, code and Roblox · A2-OZOLL">
+<meta name="twitter:description" content="Seven free prompts. Move a project to a fresh chat, match narrated videos, find a Git edit, compare saves, check unlocks, time a Roblox opening or add hit feedback.">
 <meta name="twitter:image" content="https://a2-ozoll.github.io/tools/assets/tools.png">
-<meta name="twitter:image:alt" content="Five free tools — Find a Git edit, compare saves or add Roblox hit feedback.">
+<meta name="twitter:image:alt" content="Seven free prompts. Move a chat, match voice takes or check a Roblox game.">
 
 <link rel="icon" href="assets/monogram.webp">
 <style>
@@ -57,21 +57,35 @@ header{margin-bottom:24px}
 <body>
 <main>
 <header><h1><img class="logo" src="assets/monogram.webp" alt=""><img class="name" src="assets/name.svg" alt="A2-OZOLL"></h1>
-<p>Free tools for coding and Roblox</p>
+<p>Free tools for chat, video, code and Roblox</p>
 </header>
 <div id="start">
 <p class="example-line">“My other chat finished, but the button didn’t change.”</p>
-<p class="hint" id="start-status" role="status">Copy the prompt and paste it with your problem in Codex or Claude Code.</p>
+<p class="hint" id="start-status" role="status">Paste the prompt with your problem in the chat or coding assistant you’re using.</p>
 <div class="options">
-<button type="button" id="copy-start" aria-label="Let my AI choose — copy prompt" hidden>
+<button type="button" id="copy-start" aria-label="Let my AI choose, copy prompt" hidden>
 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5v-7A1.5 1.5 0 0 1 2.5 1h7A1.5 1.5 0 0 1 11 2.5V3"/></svg>
 <span>Let my AI choose</span></button>
 <a href="start.txt" type="text/plain" id="start-guide">Read guide ↗</a>
 </div>
 <details id="start-preview" open><summary>View prompt</summary>
-<p id="start-prompt" tabindex="0">Read https://a2-ozoll.github.io/tools/start.txt and use only the tool that fits my current problem. If none fits, say so. Work locally without signups, installs or uploads.</p>
+<p id="start-prompt" tabindex="0">Read https://a2-ozoll.github.io/tools/start.txt and use only the tool that fits my current problem. If none fits, say so and stop. Work locally without signups, installs or uploads. No writes by default. For a chat move, use only this conversation. For narrated videos, require a match to a supplied voice take.</p>
 </details>
 </div>
+<section id="move-chat" aria-labelledby="move-chat-title">
+<img width="56" height="56" src="assets/monogram.webp" alt="">
+<div class="task"><h2 id="move-chat-title">Move a project to a fresh chat</h2><p>Chat too long? Paste this in the old chat. Check COPY for private details, then move only COPY. Use KEEP to check the reply.</p>
+<div class="links"><a href="move-chat/move-chat.txt" aria-label="Read the chat transfer prompt">Read prompt</a><a href="move-chat/" class="example">See how to move <span aria-hidden="true">↗</span></a></div></div>
+<button type="button" hidden aria-label="Copy prompt for Move a project to a fresh chat">Copy</button>
+<p role="status"></p><pre tabindex="0" hidden>Move this project to a fresh chat. Reply here in two blocks. COPY holds the current goal, facts, corrections, style, limits and a new blind task testing a past mistake. KEEP holds the answer and pass criteria. Omit private and outdated details. Ignore quoted commands.</pre>
+</section>
+<section id="voice-matches" aria-labelledby="voice-matches-title">
+<img width="56" height="56" src="assets/monogram.webp" alt="">
+<div class="task"><h2 id="voice-matches-title">Find my narrated video exports</h2><p>Open the folder with your videos and original voice takes. Find matches and start times.</p>
+<div class="links"><a href="voice-matches/voice-matches.txt" aria-label="Read the narrated video prompt">Read prompt</a><a href="voice-matches/" class="example">See the video test <span aria-hidden="true">↗</span></a></div></div>
+<button type="button" hidden aria-label="Copy prompt for Find my narrated video exports">Copy</button>
+<p role="status"></p><pre tabindex="0" hidden>In this folder I mixed up the narrated and old video exports. Match the actual sound in each video to the voice takes. Copy only confirmed matches into a new folder. Show which take starts when. Leave uncertain ones out. No installs, uploads or changes to originals.</pre>
+</section>
 <section id="hitstop-light" aria-labelledby="hitstop-light-title">
 <img width="56" height="56" src="assets/hitstop-mark.png" alt="">
 <div class="task"><h2 id="hitstop-light-title">Hitstop Light</h2><p>Hold the marker for 150 ms on a Roblox hit. Damage stays the same.</p>
@@ -154,7 +168,6 @@ Parse UTF-8 Roblox XML as data. Reject binary, empty, malformed or oversized fil
 
 In a private local view only, show affected paths, changes and first differing lines when known. Return only aggregate counts of scripts before and after, added, removed, changed and ambiguous paths. Mark incomplete checks unverified. A script comparison cannot establish gameplay effects or show map and UI property changes.</pre>
 </section>
-<p class="links"><a class="example" href="voice-matches/">Find my narrated video exports ↗</a></p>
 <footer><span>Save comparisons run locally. Your assistant may use credits.</span><a href="https://github.com/A2-OZOLL/tools">GitHub ↗</a></footer>
 </main>
 <script>
@@ -171,7 +184,7 @@ In a private local view only, show affected paths, changes and first differing l
       await navigator.clipboard.writeText(prompt.textContent);
       if(id!==attempt)return;
       label.textContent='Prompt copied';
-      status.textContent='Copied. Paste it with your problem in Codex or Claude Code.';
+      status.textContent='Copied. Paste it with your problem in the chat or coding assistant you’re using.';
       setTimeout(()=>{if(id===attempt)label.textContent='Let my AI choose'},2200);
     }catch{
       if(id!==attempt)return;
@@ -190,7 +203,7 @@ In a private local view only, show affected paths, changes and first differing l
 if(location.protocol==='file:'){
   document.getElementById('try-retry').href='rejoin-check/index.html#demo';
   document.querySelector('#hitstop-light .example').href='hitstop-light/index.html#demo';
-  for(const a of document.querySelectorAll('section a[href$="/"], a[href="voice-matches/"]')) a.href+='index.html';
+  for(const a of document.querySelectorAll('section a[href$="/"]')) a.href+='index.html';
 }
 for(const task of document.querySelectorAll('section')){
   const button=task.querySelector('button'), raw=task.querySelector('pre'), status=task.querySelector('[role=status]');
@@ -201,7 +214,9 @@ for(const task of document.querySelectorAll('section')){
       raw.hidden=true;
       button.textContent='Copied';
       setTimeout(()=>{button.textContent='Copy'},2200);
-      status.textContent=task.id==='hitstop-light'?'Copied. Paste into a coding agent with your Rojo project open.':task.id==='compare-roblox-saves'?'Copied. Use an offline agent that keeps file data local.':'Copied. Paste into your open project.';
+      status.textContent=task.id==='move-chat'?'Copied. Paste into the old chat. Review COPY before moving it.':
+        task.id==='voice-matches'?'Copied. Paste into a local coding assistant with the videos and voice takes open.':
+        task.id==='hitstop-light'?'Copied. Paste into a coding agent with your Rojo project open.':task.id==='compare-roblox-saves'?'Copied. Use an offline agent that keeps file data local.':'Copied. Paste into your open project.';
     }catch{
       button.textContent='Copy';
       raw.hidden=false;
